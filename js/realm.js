@@ -162,7 +162,7 @@
   C.cityBadge = function (k) { var e = Rm.at(k); return e ? '<i class="rmb" style="background:' + EV[e.k].col + '" title="' + EV[e.k].name + '：' + EV[e.k].desc + '">' + EV[e.k].tag + '</i>' : ''; };
   var html0 = C.mapHtml;
   C.mapHtml = function () {
-    var s = html0.apply(this, arguments), L = list(), Q = q();
+    var s = html0.apply(this, arguments), L = list().filter(function (e) { return !S.State || S.State.known(e.city); }), Q = q();
     if (!L.length) return s;
     var li = L.map(function (e) { var left = e.k === 'muster' ? '（' + Math.max(0, e.due - Q.month) + ' 個月後來攻）' : '（剩 ' + (e.until - Q.month + 1) + ' 個月）'; return '<li><i class="rmb" style="background:' + EV[e.k].col + '">' + EV[e.k].tag + '</i>' + C.cityName(e.city) + '・' + EV[e.k].name + '：' + EV[e.k].desc + left + '</li>'; }).join('');
     return s.replace('<p class="hint">', '<ul class="rmlist"><b>天下大勢</b>' + li + '</ul><p class="hint">');

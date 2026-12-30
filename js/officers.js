@@ -468,15 +468,17 @@
     }).join('');
     var rows = q.have.map(function (n) {
       var d = O.data(n), on = q.field.indexOf(n) >= 0, st = q.strat === n, post = (q.post || {})[n], here = G.L && G.L.city && C.ensure(G.hero).own[G.L.city] === C.ensure(G.hero).fac ? G.L.city : null;
-      return '<tr><td><b>' + n + '</b></td><td>' + TYPE[d.type].name + '</td><td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : post ? '駐守' + C.cityName(post) : '待命') + '</td><td>' +
+      var SS = S.State, ly = SS ? SS.loy(n) : null, vt = S.Siege && S.Siege.vet ? S.Siege.vet(n) : 0;
+      return '<tr><td><b>' + n + '</b>' + (vt ? '<small class="vet" title="守城老將：守城上陣時 +' + vt + ' 級">★' + vt + '</small>' : '') + '</td>' + (SS ? '<td class="loy' + (ly < 40 ? ' low' : '') + '">' + ly + '</td>' : '') + '<td>' + TYPE[d.type].name + '</td><td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : post ? '駐守' + C.cityName(post) : '待命') + '</td><td>' +
         (on ? '<button data-bench="' + n + '">下場</button>' : '<button data-field="' + n + '"' + (q.field.length >= 4 ? ' disabled' : '') + '>上場</button>') +
         (st ? '<button data-unstrat="1">卸任</button>' : '<button data-strat="' + n + '">任軍師</button>') +
-        (post ? '<button data-unpost="' + n + '">召回</button>' : here ? '<button data-post="' + n + '" title="留在' + C.cityName(here) + '守城">駐守此城</button>' : '') + '</td></tr>';
+        (post ? '<button data-unpost="' + n + '">召回</button>' : here ? '<button data-post="' + n + '" title="留在' + C.cityName(here) + '守城">駐守此城</button>' : '') +
+        (SS && ly < 100 ? '<button data-gift="' + n + '" title="花 100 金，忠誠 +12">賞賜</button>' : '') + '</td></tr>';
     }).join('');
     return '<div class="offbox"><h3>武將・陣型<button class="x" data-ox="1">✕</button></h3>' + party +
       '<h4>陣型 <small>（軍師智力 ' + z + '）</small></h4><div class="oforms">' + forms + '</div>' +
-      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th><th>兵種</th><th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' + (S.Talk ? S.Talk.panelHtml() : '') +
-      '<p class="hint">隊伍最多六人：軍師一人（不上場，每隔一段時間自動放計策，智力越高能用的陣型越多）＋上場五人（主角與武將四人）。武將的強度看武力（傷害）、統率（生命與防禦），也隨主角等級成長；倒下 40 秒後歸隊。在城裡遇到隨機事件（比武、賊寇襲村、訪賢），或攻下城池時守將投降，都能招到新武將。</p></div>';
+      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th>' + (S.State ? '<th title="忠誠：太低會被挖角出走">忠</th>' : '') + '<th>兵種</th><th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' + (S.State ? S.State.bondHtml() : '') + (S.Talk ? S.Talk.panelHtml() : '') +
+      '<p class="hint">隊伍最多六人：軍師一人（不上場，每隔一段時間自動放計策，智力越高能用的陣型越多）＋上場五人（主角與武將四人）。武將的強度看武力（傷害）、統率（生命與防禦），也隨主角等級成長；倒下 40 秒後歸隊。忠誠：上場、駐守、守城有功會上升，閒置在名冊會下降，太低會被其他諸侯挖角。在城裡遇到隨機事件（比武、賊寇襲村、訪賢），或攻下城池時守將投降，都能招到新武將。</p></div>';
   };
   O.toggle = function (force) {
     var el = document.getElementById('offpanel');
@@ -487,6 +489,7 @@
       var t = ev.target.closest('button'), q = O.ensure(G.hero); if (!t) { if (ev.target === el) el.remove(); return; }
       if (t.dataset.ox) { el.remove(); return; }
       var ds = t.dataset;
+      if (ds.gift && S.State) { S.State.reward(ds.gift); O.toggle(true); return; }
       if (ds.form && O.canForm(ds.form)) q.form = ds.form;
       q.post = q.post || {};
       ['field', 'strat', 'unpost'].forEach(function (k) { if (ds[k]) delete q.post[ds[k]]; });

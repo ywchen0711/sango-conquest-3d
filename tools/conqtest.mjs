@@ -66,6 +66,8 @@ await ev(() => Sango.Conq.toggleMap()); await wait(300);
 ok(await ev(() => document.querySelectorAll('#conqmap .city').length === 30), 'map shows 30 cities');
 await shot('c3-map');
 await ev(() => document.querySelector('#conqmap .city.mine[data-city="xuchang"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+await wait(300);
+await ev(() => { const b = document.querySelector('#citypanel [data-go]'); if (b) b.click(); });   // 點城打開城池面板，再按「前往此城」
 await wait(500);
 ok(await ev(() => Sango.G.L.city === 'xuchang'), 'map click travels to own city');
 // 存讀檔保留領地

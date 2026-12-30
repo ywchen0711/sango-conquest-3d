@@ -346,7 +346,8 @@
       if (rec.animal) L3.animateAnimal(f, now + (e.id || 0), rec.walk); else B.animate(f, now + (e.id || 0) * .37, rec.walk);
       pose(rec, e, now);
       var tint = e.flash > 0 ? 1 : 0;
-      if (tint !== rec.tint) { rec.tint = tint; f.traverse(function (o) { if (o.isMesh && o.material && o.material.emissive) { if (tint) { o.userData.m0 = o.userData.m0 || o.material; o.material = o.userData.m0.clone(); o.material.emissive = new T.Color('#a03020'); o.material.emissiveIntensity = .7; } else if (o.userData.m0) { o.material = o.userData.m0; } } }); }
+      if (tint !== rec.tint) { rec.tint = tint; f.traverse(function (o) { if (o.isMesh && o.material && o.material.emissive) { if (tint) { o.userData.m0 = o.userData.m0 || o.material; if (!o.userData.mH) { o.userData.mH = o.userData.m0.clone(); o.userData.mH.emissive = new T.Color('#fff4e8'); o.userData.mH.emissiveIntensity = .85; } o.material = o.userData.mH; } else if (o.userData.m0) { o.material = o.userData.m0; } } }); }
+      var pop = e.flash > 0 && !e.dead ? 1 + .1 * Math.min(1, e.flash / .15) : 1; if (pop !== rec.pop) { rec.s0 = rec.s0 || f.scale.x; rec.pop = pop; f.scale.setScalar(rec.s0 * pop); }
       f.visible = !(e.mAlpha != null && e.mAlpha < .3) && !W3.hidden(e);
     });
     figs.forEach(function (rec, e) {

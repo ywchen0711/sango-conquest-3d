@@ -84,6 +84,7 @@
     var p = pending; pending = null;
     var h = G.hero, q = C.ensure(h);
     if (q.own[p.city] !== q.fac) return;
+    var cands = candidates(p.city);
     takeCommand(p.city);                                        // 改由該城的守將上陣，主角留在原地
     if (!G.L || G.L.city !== p.city) C.go(p.city);
     var L = G.L; if (!L || L.city !== p.city) return;
@@ -92,7 +93,9 @@
     var c = L.center;
     if (S.Fort) { S.Fort.closeGates(L); (L.fortGates || []).forEach(function (g) { g.df = L.dist(Math.floor(g.x), Math.floor(g.y)); }); }
     cur = { city: p.city, fac: p.fac, src: src, L: L, t: 0, wave: 0, occ: 0, ents: [], dc: L.dist(Math.floor(c.x), Math.floor(c.y)) };
-    cur.mode = null; cur.choiceT = 15; cur.waves = WAVES; cur.gens = []; cur.used = {};
+    cur.mode = null; cur.choiceT = 15; cur.waves = WAVES; cur.gens = []; cur.used = {}; cur.cands = cands;
+    var wl = S.State ? S.State.dev(p.city).wall : 0;            // 內政「築城」：城門更堅固
+    if (wl) (L.fortGates || []).forEach(function (g) { if (g.mine && g.ent) { g.ent.maxHp *= 1 + wl * 0.3; g.ent.hp = g.ent.maxHp; } });
     G.msg('★ ' + C.facName(p.fac) + ' 從 ' + C.cityName(src) + ' 方向殺來！要死守城池，還是出城迎戰？', '#ffb060');
     if (S.Garrison) S.Garrison.guards(L);
     dropSelf(L);
@@ -103,24 +106,35 @@
   // ---- 守將上陣：守城時玩家操作該城的守將，主角留在原地，打完再換回來 ----
   var ctl = null, ctlAides = [];
   Sg.ctl = function () { return ctl; };
-  function defender(city) {
-    var q = C.ensure(G.hero), posted = S.Garrison ? S.Garrison.posted(city) : [];
+  // 可以上陣的守將：駐守的武將（強的在前）＋本城原本的守將
+  function candidates(city) {
+    var q = C.ensure(G.hero), posted = S.Garrison ? S.Garrison.posted(city).slice() : [];
     var D = S.Off && S.Off.data ? S.Off.data : function () { return { w: 70, t: 70 }; };
     posted.sort(function (a, b) { return (D(b).w + D(b).t) - (D(a).w + D(a).t); });
-    var n = posted[0] || C.general(q.fac, city);
-    return n && n !== '無名校尉' ? n : '守城校尉';
+    var g = C.general(q.fac, city), out = posted.slice();
+    if (g && g !== '無名校尉' && out.indexOf(g) < 0) out.push(g);
+    if (!out.length) out.push('守城校尉');
+    return out.slice(0, 5);
+  }
+  function defender(city) { return candidates(city)[0]; }
+  // 守城老將：每守住一次城，下次上陣高一級（最多 +5）
+  function offsOf(h) { return S.Off && S.Off.ensure ? S.Off.ensure(h) : {}; }
+  Sg.vet = function (name, h) { var o = offsOf(h || (ctl ? ctl.real : G.hero)); return Math.min(5, ((o.vet || {})[name]) || 0); };
+  function lvFor(real, city, name) {
+    var d = S.Off && S.Off.data ? S.Off.data(name) : { w: 70, t: 70 };
+    var cityLv = C.lvl(real, city) - ((S.DIFFS[real.diff || 0] || {}).mlvl || 0);
+    return Math.max(1, cityLv + Math.max(0, Math.min(4, Math.round(((d.w || 70) + (d.t || 70) - 130) / 15))) + Sg.vet(name, real));   // 至少跟城池同級，武力統率高的再往上
   }
   function clsFor(d) {
     var t = d.type;
     return t === 'cav' ? 'lancer' : t === 'bow' ? 'ranger' : t === 'str' ? (d.tac === 'heal' ? 'necro' : 'elementalist') : t === 'man' ? 'beastmaster' : (d.t > d.w ? 'guardian' : 'berserker');
   }
-  function takeCommand(city) {
+  function takeCommand(city, pick, keep) {
     if (ctl) return;
-    var real = G.hero, me = G.me, name = defender(city);
+    var real = G.hero, me = G.me, name = pick || defender(city);
     var d = S.Off && S.Off.data ? S.Off.data(name) : { type: 'gen', w: 70, t: 70, z: 50 }, cls = clsFor(d);
     if (!S.CLASSES[cls]) cls = real.cls;
-    var cityLv = C.lvl(real, city) - ((S.DIFFS[real.diff || 0] || {}).mlvl || 0);
-    var lv = Math.max(1, cityLv + Math.max(0, Math.min(4, Math.round(((d.w || 70) + (d.t || 70) - 130) / 15))));   // 至少跟城池同級，武力統率高的再往上
+    var lv = lvFor(real, city, name);
     var gh = S.newHero(cls, name);
     gh.lvl = lv; gh.skillPts = 2 + (lv - 1) * (S.SKILL_PER_LVL || 1); gh.statPts = (lv - 1) * 5; gh.pots = { hp: 12, mp: 12 }; gh.gold = 0; gh.inv = [];
     gh.conq = real.conq; gh.cycle = real.cycle; gh.diff = real.diff; gh.wp = real.wp; gh.wps = real.wps;
@@ -128,7 +142,7 @@
     // 本城的副將跟著守將作戰（主角平常也有隨行武將）
     var posted = S.Garrison ? S.Garrison.posted(city) : [];
     var aides = ((S.Roster && S.Roster.garrison ? S.Roster.garrison(real.conq.fac, city, 5) : []) || []).filter(function (n) { return n && n !== name && posted.indexOf(n) < 0 && !(S.Off && S.Off.has(n)); }).slice(0, 2);
-    gh.offs = { have: aides.slice(), field: aides.slice(), strat: null, form: 'fangyuan', visits: {}, post: ro ? ro.post : {} };
+    gh.offs = { have: aides.concat(posted), field: aides.slice(), strat: null, form: 'fangyuan', visits: {}, post: ro ? ro.post : {}, loy: ro ? ro.loy : {}, vet: ro ? ro.vet : {} };   // 駐守的武將照樣站崗
     ctlAides = aides;
     var good = (d.w || 70) >= 85;
     ['weapon', 'armor', 'helm', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'offhand'].forEach(function (slot) {
@@ -136,8 +150,11 @@
       var it = S.makeItem(lv, slot === 'weapon' || slot === 'armor' || (good && slot === 'helm') ? 'rare' : 'magic', { cls: cls, slot: slot, kind: slot === 'weapon' ? S.CLASSES[cls].weapon : undefined });
       if (it) gh.equip[slot] = it;
     });
-    ctl = { real: real, gh: gh, name: name, origin: { L: G.L, x: me.x, y: me.y, hp: me.hp, mp: me.mp } };
-    if (G.L) G.L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });   // 主角的隨從留在原地
+    // 主角的召喚物先收起來，換回主角時放回身邊；隨行武將換回後會自己歸隊
+    var pets = keep ? keep.pets : (G.L ? G.L.ents.filter(function (e) { return e.kind === 'minion' && !e.dead && !e.general && !e.militia; }) : []);
+    if (G.L) G.L.ents = G.L.ents.filter(function (e) { return pets.indexOf(e) < 0; });
+    ctl = { real: real, gh: gh, name: name, pets: pets, origin: keep ? keep.origin : { L: G.L, x: me.x, y: me.y, hp: me.hp, mp: me.mp } };
+    if (G.L) G.L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
     G.hero = gh;
     if (S.Auto && S.Auto.spendPoints) S.Auto.spendPoints();
     me.buffs = []; me.cds = {}; me.busy = 0; G.refresh(); me.hp = me.maxHp; me.mp = me.maxMp;
@@ -154,6 +171,10 @@
     var o = c.origin;
     if (o.L) G.enter(o.L, Math.floor(o.x), Math.floor(o.y));
     G.refresh(); me.hp = Math.max(1, Math.min(me.maxHp, o.hp)); me.mp = Math.min(me.maxMp, o.mp);
+    (c.pets || []).forEach(function (m) {
+      m.x = me.x + (Math.random() - 0.5) * 2; m.y = me.y + (Math.random() - 0.5) * 2; if (G.L.solid(m.x, m.y)) { m.x = me.x; m.y = me.y; }
+      m.path = null; m.dead = false; G.L.ents.push(m);
+    });
     G.msg('守城結束，回到主角身邊' + (gh.gold > 0 ? '。守城所得 ' + gh.gold + ' 金已入帳' : '') + (loot.length ? '，戰利品 ' + loot.length + ' 件送進倉庫' : ''), '#e0d0a0');
     C.hud(); G.save();
   }
@@ -171,11 +192,41 @@
     if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'sgchoice'; document.body.appendChild(el); }
     var gn = attackers(3).join('、');
-    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' + (ctl ? '<p>由守將 <b class="me">' + ctl.name + '</b> 指揮守城（你操作他）</p>' : '') +
+    var real = ctl ? ctl.real : G.hero, cn = cur.cands || [];
+    var pick = ctl && cn.length > 1 ? '<div class="sgdef"><i>上陣守將</i>' + cn.map(function (n) {
+      var d = S.Off && S.Off.data ? S.Off.data(n) : { w: 70, t: 70 }, v = Sg.vet(n, real);
+      return '<button data-d="' + n + '"' + (n === ctl.name ? ' class="on"' : '') + ' title="武 ' + d.w + '・統 ' + d.t + (v ? '・守城老將 +' + v + ' 級' : '') + '"><b>' + n + '</b><small>' + S.CLASSES[clsFor(d)].name + '・' + lvFor(real, cur.city, n) + ' 級' + (v ? '★' + v : '') + '</small></button>';
+    }).join('') + '</div>' : '';
+    var dv = S.State ? S.State.dev(cur.city) : null, dtx = dv && (dv.wall || dv.troop) ? '<p class="dv">城防：' + (dv.wall ? '城牆 ' + dv.wall + ' 級（城門更堅固）' : '') + (dv.wall && dv.troop ? '・' : '') + (dv.troop ? '守城兵 ' + S.State.militia(cur.city) + ' 人' : '') + '</p>' : '';
+    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' + (ctl ? '<p>由守將 <b class="me">' + ctl.name + '</b> 指揮守城（你操作他）</p>' : '') + pick + dtx +
       '<button data-m="hold"><b>死守城池</b><small>關上城門，靠箭樓、熱油鍋固守。敵軍會推衝車撞門，分三波來攻。</small></button>' +
       '<button data-m="sortie"><b>出城迎戰</b><small>在城外列陣迎擊，沒有城防支援，敵軍一口氣殺到。斬殺敵軍主將，全軍潰逃，賞賜加倍。</small></button>' +
       '<p class="t">15 秒內沒選就死守</p>';
-    el.onclick = function (ev) { var b = ev.target.closest('[data-m]'); if (b) Sg.choose(b.dataset.m); };
+    el.onclick = function (ev) { var d = ev.target.closest('[data-d]'); if (d) return Sg.pickDef(d.dataset.d); var b = ev.target.closest('[data-m]'); if (b) Sg.choose(b.dataset.m); };
+  }
+  // 換一位守將上陣（選死守或出城之前）
+  Sg.pickDef = function (name) {
+    if (!cur || cur.mode || !ctl || ctl.name === name || (cur.cands || []).indexOf(name) < 0) return;
+    var keep = { origin: ctl.origin, pets: ctl.pets }, L = cur.L;
+    G.hero = ctl.real; ctl = null;
+    L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
+    takeCommand(cur.city, name, keep);
+    if (S.Garrison) S.Garrison.guards(L, true);
+    dropSelf(L);
+    G.msg('★ 改由 ' + ctl.name + '（' + S.CLASSES[ctl.gh.cls].name + '・' + ctl.gh.lvl + ' 級）上陣守城', '#f0d890');
+    choiceUI(true);
+  };
+  // 守城兵（內政「練兵」）與盟軍援兵
+  function militia() {
+    var n = S.State ? S.State.militia(cur.city) : 0; if (!n) return;
+    var L = cur.L, me = G.me, f = C.ensure(G.hero).fac, M0 = S.MONSTERS[soldierType(f, 'spear')] || {};
+    S.MINIONS.city_mil = { name: '守城兵', sprite: M0.sprite || 'spearman', pal: M0.pal, ai: 'melee', hp: 0.9, dmg: 0.45, scale: 0.95 };
+    S.MINIONS.city_bow = { name: '守城弓兵', sprite: (S.MONSTERS[soldierType(f, 'bow')] || M0).sprite || 'archer', pal: M0.pal, ai: 'ranged', hp: 0.6, dmg: 0.4, scale: 0.95 };
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2, e = S.summon({ id: 'mil', minion: i % 3 === 2 ? 'city_bow' : 'city_mil', hp: 1, dmg: 1, dur: 0 }, 1, me.x + Math.cos(a) * 1.5, me.y + Math.sin(a) * 1.5);
+      e.militia = 1; e.tag = '守城兵';
+    }
+    G.msg('守城兵 ' + n + ' 人列陣助戰', '#a0c8a0');
   }
   function attackers(n) {
     var names = (Ro.deputies(cur.fac, cur.src, n + 2) || []).filter(function (x) { return x && !(S.Off && S.Off.has(x)); });
@@ -196,6 +247,7 @@
       G.msg('★ 死守城池！擊退三波敵軍，別讓敵軍佔領城心。城門內的戰鼓可以隨時出城突擊', '#ffb060');
       banner('守城戰', '城門已關！擊退三波敵軍，別讓敵軍佔領城心');
     }
+    militia();
     S.sound && S.sound('bossAlert');
   };
   // 我軍城門內外各放一面戰鼓：出城、回城
@@ -250,7 +302,59 @@
     cur.ents.push(e); cur.gens.push(e); cur.used[name] = 1;
     G.msg('敵軍' + (role === 'main' ? '主將' : role === 'lord' ? '主公' : '先鋒') + ' ' + name + ' 殺到！（武力 ' + (d.w || '?') + '）', '#ff9060');
     if (S.Siege && role !== 'vanguard') banner(name + ' 親自攻城', C.facName(cur.fac) + (role === 'lord' ? '主公' : '主將'));
+    if (role !== 'vanguard' && !cur.duelAsked && Math.random() < (Sg.duelP != null ? Sg.duelP : 0.6)) { cur.duelAsked = 1; var c0 = cur; G.later(3, function () { if (cur === c0) duelAsk(e); }); }
     return e;
+  }
+  // ---- 單挑：敵軍主將陣前叫陣，雙方軍隊停手觀戰 ----
+  var TAUNT = ['陣前可有敢與我一戰之人？', '鼠輩只會躲在城裡嗎？出來受死！', '久聞大名，今日一決高下！', '可敢與我單打獨鬥？'];
+  function duelUI(e) {
+    var el = document.getElementById('sgduel');
+    if (!e) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'sgduel'; document.body.appendChild(el); }
+    var d = S.Off && S.Off.data ? S.Off.data(e.tag) : { w: '?' };
+    el.innerHTML = '<h3>敵將叫陣</h3><p><b>' + e.tag + '</b>（武力 ' + d.w + '）：「' + TAUNT[Math.floor(Math.random() * TAUNT.length)] + '」</p>' +
+      '<button data-u="1"><b>接受單挑</b><small>兩軍停手觀戰，一對一決勝。贏了敵軍士氣崩潰；輸了（生命低於兩成）退回城心，敵軍士氣大振。</small></button>' +
+      '<button data-u="0"><b>不予理會</b><small>敵將嘲笑我軍怯戰，攻擊更猛。</small></button><p class="t">10 秒內沒回應就當作不理會</p>';
+    el.onclick = function (ev) { var b = ev.target.closest('[data-u]'); if (b) duelAnswer(b.dataset.u === '1'); };
+  }
+  function duelAsk(e) {
+    if (!cur || cur.duel || cur.duelQ || e.dead || !cur.mode) return;
+    cur.duelQ = { e: e, t: 10 };
+    G.msg('敵將 ' + e.tag + ' 陣前叫陣，要求單挑！', '#ffb070'); banner(e.tag + ' 陣前叫陣', '接受單挑？');
+    duelUI(e);
+  }
+  function duelAnswer(yes) {
+    if (!cur || !cur.duelQ) return;
+    var e = cur.duelQ.e, L = cur.L, me = G.me; cur.duelQ = null; duelUI(null);
+    if (e.dead) return;
+    if (!yes) { e.dmg *= 1.15; G.msg(e.tag + '：「哈哈哈，果然是無膽鼠輩！」敵將攻勢更猛', '#ff9070'); return; }
+    var a = Math.random() * Math.PI * 2, p = null;
+    for (var k = 0; k < 8 && !p; k++) { var aa = a + k * 0.8, q2 = spot(L, me.x + Math.cos(aa) * 3, me.y + Math.sin(aa) * 3); if (q2 && S.walkLine && S.walkLine(L, me.x, me.y, q2.x, q2.y)) p = q2; }
+    p = p || { x: me.x + 1, y: me.y };
+    e.x = p.x; e.y = p.y; e.path = null; e.awake = true; e.sgHold = 0;
+    cur.duel = { e: e, t: 0 };
+    S.fx({ kind: 'ring', x: (me.x + e.x) / 2, y: (me.y + e.y) / 2, r: 4, color: '#f0d070', dur: 0.8 });
+    G.msg('★ ' + (ctl ? ctl.name : '我軍') + ' 接受單挑！兩軍停手觀戰', '#ffd070'); banner('單挑', (ctl ? ctl.name : G.hero.name) + ' 對 ' + e.tag);
+  }
+  Sg.duelAnswer = duelAnswer;
+  function duelTick(dt) {
+    var D = cur.duel, L = cur.L, me = G.me, e = D.e; D.t += dt;
+    alive().forEach(function (o) { if (o !== e) S.addBuff(o, { kind: 'stun', t: 0.3 }); });
+    L.ents.forEach(function (o) { if (o.kind === 'minion' && !o.dead) S.addBuff(o, { kind: 'stun', t: 0.3 }); });
+    e.awake = true;
+    var r = e.dead ? 'win' : me.hp < me.maxHp * 0.2 ? 'lose' : D.t > 60 ? 'draw' : null;
+    if (!r) return;
+    cur.duel = null;
+    if (r === 'win') {
+      var g = Math.round(120 * (1 + L.mlvl / 10)); G.hero.gold += g; cur.duelWon = 1;
+      alive().forEach(function (o) { o.fearT = 5; if (!o.shaken) { o.shaken = 1; o.dmg *= 0.7; } });
+      G.msg('★★ 單挑獲勝！' + e.tag + ' 授首，敵軍膽寒（賞金 ' + g + ' 金）', '#ffe080'); banner('單挑獲勝', '敵軍士氣崩潰');
+    } else if (r === 'lose') {
+      var c = L.center, p = spot(L, c.x, c.y + 1) || c; me.x = p.x; me.y = p.y; me.path = null;
+      alive().forEach(function (o) { o.dmg *= 1.15; });
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25);
+      G.msg('單挑落敗！' + (ctl ? ctl.name : '主將') + ' 負傷退回城心，敵軍士氣大振', '#ff7050'); banner('單挑落敗', '敵軍士氣大振');
+    } else G.msg('雙方大戰六十回合，不分勝負，各自回陣', '#e0d0a0');
   }
   function genDown(e) {
     var L = cur.L, main = e.siegeGen === 'main' || e.siegeGen === 'lord';
@@ -326,7 +430,13 @@
     if (!L.solid(nx, ny)) { e.x = nx; e.y = ny; e.facing = dx > 0 ? 1 : -1; e.moving = 1; }
   }
   function end(win, why) {
-    var c = cur, h = G.hero, q = C.ensure(h); cur = null; bar(); choiceUI(false);
+    var c = cur, h = G.hero, q = C.ensure(h); cur = null; bar(); choiceUI(false); duelUI(null);
+    if (G.L) G.L.ents.forEach(function (e) { if (e.militia) { e.dead = true; e.gone = 1; e.deathT = 0.3; } });
+    if (win && ctl) {                                              // 守城老將：下次上陣高一級，忠誠上升
+      var ro = offsOf(ctl.real); ro.vet = ro.vet || {}; ro.vet[ctl.name] = (ro.vet[ctl.name] || 0) + 1 + (c.duelWon ? 1 : 0);
+      if (S.Off && S.Off.has && ctl.real.offs.have.indexOf(ctl.name) >= 0) { ro.loy = ro.loy || {}; ro.loy[ctl.name] = Math.min(100, (ro.loy[ctl.name] != null ? ro.loy[ctl.name] : 70) + 8); }
+      G.msg(ctl.name + ' 守城有功（守城老將 ' + Math.min(5, ro.vet[ctl.name]) + ' 級，下次上陣更強）', '#f0d890');
+    }
     c.L.objs = c.L.objs.filter(function (o) { return o.kind !== 'sally'; });
     if (win && S.Fort) S.Fort.openGates(c.L);
     if (win) {
@@ -365,6 +475,8 @@
     while (cur.wave < cur.waves.length && cur.t >= cur.waves[cur.wave]) spawnWave();
     cur.gens.forEach(function (g) { if (g.dead && !g.genDone) { g.genDone = 1; genDown(g); } });
     if (cur.rout) return end(true);
+    if (cur.duelQ) { cur.duelQ.t -= dt; if (cur.duelQ.t <= 0 || cur.duelQ.e.dead) duelAnswer(false); else if (S.Auto && S.Auto.on && cur.duelQ.t < 9) duelAnswer(Sg.autoDuel != null ? Sg.autoDuel : true); }
+    if (cur.duel) { duelTick(dt); cur.barT = (cur.barT || 0) - dt; if (cur.barT <= 0) { cur.barT = 0.25; bar(); } if (cur && cur.wave >= cur.waves.length && !alive().length) return end(true); return; }
     var occ = false;
     alive().forEach(function (e) {
       var dh = Math.hypot(e.x - me.x, e.y - me.y);
@@ -389,6 +501,6 @@
   // 測試用
   Sg._skip = function (sec) { if (cur) cur.t += sec; };
   Sg._cur = function () { return cur; };
-  Sg._reset = function () { choiceUI(false); if (ctl) giveBack(); if (cur) { cur.ents.forEach(function (e) { e.dead = true; e.gone = 1; e.deathT = 0.01; }); if (S.Fort) S.Fort.openGates(cur.L); } cur = null; pending = null; bar(); };
+  Sg._reset = function () { choiceUI(false); duelUI(null); if (ctl) giveBack(); if (cur) { cur.ents.forEach(function (e) { e.dead = true; e.gone = 1; e.deathT = 0.01; }); if (S.Fort) S.Fort.openGates(cur.L); } cur = null; pending = null; bar(); };
   Sg._force = function (f, tgt) { pending = { city: tgt, fac: f, at: G.time }; };
 })(window.Sango);

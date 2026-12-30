@@ -341,6 +341,7 @@
       if (Math.random() > (big ? 0.75 : 0.55)) return;
       var front = [];
       Object.keys(q.own).forEach(function (k) { if (q.own[k] === f) C.ADJ[k].forEach(function (n) { if (q.own[n] !== f) front.push(n); }); });
+      if (C.atkOk) front = front.filter(function (n) { return C.atkOk(f, q.own[n]); });   // 停戰、同盟的不打
       if (!front.length) return;
       var mineFront = front.filter(function (n) { return q.own[n] === q.fac; });
       var tgt = big && mineFront.length && Math.random() < 0.6 ? mineFront[Math.floor(Math.random() * mineFront.length)] : front[Math.floor(Math.random() * front.length)], def = q.own[tgt];

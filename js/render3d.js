@@ -93,9 +93,11 @@
       if (f.kind === 'text') {
         if (!inView(f)) return;
         g.globalAlpha = 1 - kk * kk;
-        g.font = 'bold ' + Math.round((f.big ? 16 : 12) * Rd.dpr * Rd.zoom / 3) + 'px "Microsoft JhengHei", sans-serif';
+        var popk = 1 + (f.big ? .7 : .3) * Math.max(0, 1 - kk * 5);       // 跳出來時先放大再縮回
+        g.font = 'bold ' + Math.round((f.big ? 19 : 12) * popk * Rd.dpr * Rd.zoom / 3) + 'px "Microsoft JhengHei", sans-serif';
         g.textAlign = 'center';
         var ty = Y - FH - kk * T * 0.8;
+        if (f.big) { g.lineWidth = 3 * Rd.dpr; g.strokeStyle = '#3a1000'; g.strokeText(f.txt, X, ty); }
         g.fillStyle = '#000'; g.fillText(f.txt, X + px, ty + px);
         g.fillStyle = f.color; g.fillText(f.txt, X, ty);
         g.globalAlpha = 1;

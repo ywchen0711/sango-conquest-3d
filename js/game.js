@@ -355,7 +355,7 @@
     }
     t.hp -= total;
     t.flash = 0.12;
-    S.text(t, (critHit ? '致命 ' : '') + total, isHero ? '#ff6060' : critHit ? '#ffb020' : o.color || '#ffffff', critHit);
+    S.text(t, (critHit ? '暴擊！' : '') + total, isHero ? '#ff6060' : critHit ? '#ffb020' : o.color || '#ffffff', critHit);
     if (o.stun && !t.boss && !t.titan) addBuff(t, { kind: 'stun', t: o.stun * (t.unique || t.champion ? 0.5 : 1) });
     if (o.knock && !t.boss && !t.titan && src) { var d = dist(src, t) || 1; tryMove(L, t, (t.x - src.x) / d * 0.8, (t.y - src.y) / d * 0.8); }
     if (o.bleed) addBuff(t, { kind: 'poison', dps: total * 0.25, t: 4, bleed: 1 });
