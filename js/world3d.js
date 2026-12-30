@@ -203,10 +203,15 @@
   // 攻擊、受擊、倒下的姿勢（疊在走路動畫上）
   function pose(rec, e, now) {
     var f = rec.f, u = f.userData; if (!u || !u.arms) return;
+    // 揮擊進度自己計時（不靠 2D 繪圖設的 atkMax），而且放慢到看得清楚：每次出手重新開始
+    var a = e.atkAnim || 0;
+    if (a > (rec.la || 0) + 1e-4) { rec.as = now; rec.ad = Math.max(.36, a * 1.5); }
+    rec.la = a;
+    var swP = rec.as != null ? (now - rec.as) / rec.ad : 1, swOn = swP < 1;
     if (rec.animal) {
-      var k0 = e.atkAnim > 0 && e.atkMax ? 1 - e.atkAnim / e.atkMax : 0;
-      u.body.rotation.x = e.atkAnim > 0 ? -Math.sin(k0 * Math.PI) * .35 : 0;
-      u.body.position.z = e.atkAnim > 0 ? Math.sin(k0 * Math.PI) * .35 : 0;
+      var k0 = swOn ? swP : 0;
+      u.body.rotation.x = swOn ? -Math.sin(k0 * Math.PI) * .35 : 0;
+      u.body.position.z = swOn ? Math.sin(k0 * Math.PI) * .35 : 0;
       return;
     }
     if (!u.arms.length) return;
@@ -214,8 +219,8 @@
     body.rotation.set(0, 0, 0); body.position.z = 0; u.head.rotation.x = 0;
     u.arms[0].rotation.x = a0; if (u.weapon === 'bow') u.arms[1].rotation.x = a1;
     if (u.wpn) u.wpn.rotation.copy(u.wpnR);
-    if (e.atkAnim > 0) {
-      var p = e.atkMax ? 1 - e.atkAnim / e.atkMax : 0, kind = e.atkKind || 'melee', w = u.weapon;
+    if (swOn) {
+      var p = swP, kind = e.atkKind || 'melee', w = u.weapon;
       var D3 = window.Oath && Oath.D3;
       if ((kind === 'melee' || kind === 'ranged') && D3 && D3.swing) { // 和名將對決同一套兵器揮擊動作
         var sk = { mace: 'axe', wand: 'staff', crossbow: 'bow' }[w] || w || 'sword', o = D3.swing(sk, Math.min(.999, p), !!e.atkBig), mt = u.mount ? .6 : 1;
