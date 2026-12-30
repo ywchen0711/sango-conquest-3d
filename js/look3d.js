@@ -306,6 +306,8 @@
     else if (o.kind === 'shrine') { var sc = o.used ? '#606068' : (S.SHRINES[o.shrine] || {}).color || '#7a9ab0'; b.add('box', '#8a8a84', 0, 0, 0, .8, .25, .8); b.add('box', '#9a9a94', 0, .25, 0, .4, .9, .4); b.add('sph', sc, 0, 1.25, 0, .4, .4, .4, 0, o.used ? null : { glow: .8 }); }
     else if (o.kind === 'fire') { for (var i = 0; i < 7; i++) { var a = i / 7 * 6.283; b.add('box', '#7e7a70', Math.cos(a) * .35, 0, Math.sin(a) * .35, .2, .14, .2, a); } b.add('cone', '#d8702a', 0, .05, 0, .35, .6, .35, 0, { glow: 1.4 }); }
     else if (o.kind === 'waypoint' || o.kind === 'portal') { b.add('cyl', '#6a6a74', 0, 0, 0, 1.2, .2, 1.2); b.add('cyl', o.town ? '#4a6a9a' : '#5a4a8a', 0, .2, 0, .9, .05, .9, 0, { glow: .8 }); }
+    else if (o.kind === 'cavein') { b.add('box', '#5a5048', 0, 0, 0, 1.8, 1.5, .5); b.add('box', '#0a0806', 0, 0, .1, 1.0, 1.1, .45); b.add('box', '#6a6058', -.7, 1.3, 0, .5, .4, .5); b.add('box', '#6a6058', .6, 1.4, 0, .6, .35, .5); }
+    else if (o.kind === 'caveout') { b.add('cyl', '#d8c8a0', 0, 0, 0, .5, .08, .5); b.add('box', '#c8b890', 0, .08, 0, .12, .9, .12); b.add('box', '#e0a040', 0, 1, 0, .22, .22, .22); }
     else if (o.kind === 'exit' || o.kind === 'up' || o.kind === 'sidedoor') { b.add('box', '#4a4038', 0, 0, 0, 1.4, 1.3, .4); b.add('box', '#0a0806', 0, 0, .05, .8, 1.0, .35); }
     else if (o.kind === 'npc' && o.chest) { b.add('box', o.shared ? '#4a5a8a' : '#8a6a30', 0, 0, 0, .7, .5, .5); b.add('box', '#5a5a60', 0, .5, 0, .74, .12, .54); }
     else if (o.kind === 'sally') { b.add('cyl', '#6a3a2a', 0, 0, 0, .7, .55, .7); b.add('cyl', '#d8c8a0', 0, .55, 0, .66, .04, .66); b.add('box', '#4a3422', .45, 0, 0, .07, 1.9, .07); b.add('box', o.out ? '#5a7a8a' : '#a04030', .78, 1.35, 0, .6, .45, .04); }
