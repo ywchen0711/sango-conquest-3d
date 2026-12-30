@@ -42,7 +42,7 @@ const gs = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me; 
 ok(gs.moves && gs.moves.length && gs.tele > 3, 'governor uses signature moves with telegraphs ' + JSON.stringify(gs));
 await shot('f-tele');
 // 自動練功會翻滾躲預警
-const ad = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me; me.buffs = []; me.rollCd = 0; me.busy = 0; L.teles = []; S.Gens.tele(L, { x: me.x, y: me.y, r: 2.5, dur: 1.2, col: '#d05030' }); S.Auto.on = true; const x0 = me.x, y0 = me.y; S.Auto.tick(0.016); const rolled = me.rollT > 0; S.Auto.on = false; return { rolled, d: !!S.Feel.danger(me), ready: S.Feel.rollReady(), wrapped: S.Auto.tick.toString().slice(0, 80), dead: me.dead, teles: L.teles.length }; });
+const ad = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me; if (me.dead || G.dead) { G.dead = 0; me.dead = false; } me.hp = me.maxHp; me.buffs = []; me.rollCd = 0; me.busy = 0; L.teles = []; S.Gens.tele(L, { x: me.x, y: me.y, r: 2.5, dur: 1.2, col: '#d05030' }); S.Auto.on = true; const x0 = me.x, y0 = me.y; S.Auto.tick(0.016); const rolled = me.rollT > 0; S.Auto.on = false; return { rolled, d: !!S.Feel.danger(me), ready: S.Feel.rollReady(), wrapped: S.Auto.tick.toString().slice(0, 80), dead: me.dead, teles: L.teles.length }; });
 ok(ad.rolled, 'auto-play rolls out of a telegraph ' + JSON.stringify(ad));
 // 所有名將都有招式
 const mv = await ev(() => { const S = Sango, C = S.Conq, bad = []; Object.keys(C.FACTIONS).forEach(f => C.facOf(f).gens.concat([C.facOf(f).lord]).forEach(n => { const m = S.Gens.movesOf(n); if (!m.length || m.some(k => !S.Gens.MOVES[k])) bad.push(n); })); return bad; });

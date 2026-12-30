@@ -1,5 +1,5 @@
 /*
- * 五百武將：依史實歸屬分到各陣營，守城時從自己陣營的名冊抽出守將與副將
+ * 八百武將：依史實歸屬分到各陣營，守城時從自己陣營的名冊抽出守將與副將
  *   - 重複的名字只算第一次出現的陣營
  *   - STR：謀士（守城時放計策、智力高、武力低）  BRAVE：猛將（武力高）
  *   - 守將每月輪替：同一座城不同月份可能換人；已收為部下或本月戰死的不會出現
@@ -22,6 +22,23 @@
     jianxian: '劉備 關羽 張飛 簡雍 孫乾 陳到 糜芳 糜竺 關平 關興 關索 張苞 魏延 王平 姜維 諸葛亮 龐統 徐庶 馬良 馬謖 馬忠 張翼 張嶷 句扶 廖立 霍弋 宗預 鄧芝 費禕 董允 蔣琬 楊儀 向寵 向朗 傅僉 傅肜 趙廣 趙統 諸葛瞻 諸葛尚 黃崇 羅憲 閻宇 陳式 高翔 馮習 程畿 輔匡 劉封 郤正 來敏 胡濟 士仁 張南 馬承 王連',
     neutral: '張繡 紀靈 陶謙 劉繇 張燕 嚴白虎 士燮 韓玄 袁術 楊弘 張勳 橋蕤 雷薄 陳蘭 梁綱 樂就 李豐 陳紀 閻象 袁胤 劉勳 金尚 曹豹 陳登 陳珪 笮融 許耽 孔融 孔伷 劉岱 王匡 張楊 鮑信 鮑忠 喬瑁 袁遺 王允 皇甫嵩 朱儁 盧植 何進 丁原 蹇碩 伍孚 嚴輿 許貢 鄒靖 士壹 士徽 士武 吳巨 賴恭 張津 區景 薛禮 周昕 周昂 周喁 許昭 王晟 太史享 張闓 胡車兒 張先 祖郎 鄭寶 雷緒 梅成 陳策'
   };
+  // 擴充到八百武將：各勢力再補一批，另有一批在野武將（不屬於任何勢力，會在城外遊歷，或出現在比武、訪賢事件）
+  var MORE = {
+    guardian: '曹泰 曹肇 曹據 曹宇 曹彪 曹熊 曹衝 曹叡 曹芳 曹髦 曹奐 夏侯儒 夏侯獻 路昭 程武 程曉 梁習 杜恕 鄭渾 倉慈 田疇 國淵',
+    qinshi: '孫和 孫亮 孫休 孫皓 孫奐 孫異 孫秀 孫登 孫慮 孫霸 陸胤 陸景 陸機 陸雲 張溫 張承 顧譚 顧承',
+    jianxian: '張遵 關統 關彝 法邈 費恭 董厥 樊建 諸葛喬 黃皓 陳祗 王伉 張紹 劉禪 劉永',
+    neutral: '樊能 于糜 張英 陳橫 韓胤 舒邵 荀正 呂由',
+    assassin: '楊洪 何宗 張裔 馬秦 高勝 李邈 李朝 吳蘭',
+    engineer: '袁買 王摩 韓荀 鄧昇 何茂 臧洪 張導',
+    elementalist: '馬相 趙祗 胡才 李樂 張饒 管承 徐和',
+    ranger: '劉望之 綦毋闓 蒯祺 蔡諷 劉虎',
+    berserker: '董越 楊定 李應 胡封 孫觀',
+    lancer: '成公英 龐柔 馬秋 韋康',
+    monk: '范方 王讚 王建',
+    beastmaster: '爨習 孟琰',
+  };
+  Object.keys(MORE).forEach(function (f) { RAW[f] = (RAW[f] || '') + ' ' + MORE[f]; });
+  var WANDER_MORE = '司馬徽 龐德公 黃承彥 崔州平 石韜 孟建 許劭 管寧 邴原 華佗 張機 于吉 左慈 管輅 禰衡 趙岐 鄭玄 蔡邕 蔡琰 王越 史阿 胡昭 焦先 吉平 吉邈 吉穆 耿紀 韋晃 金禕 伏完 王子服 吳碩 楊彪 劉寵 駱俊 陳逸 蓋勳 傅燮 傅幹 閻忠 王烈 襄楷 戲志才 鄭泰 何顒 荀爽 荀悅 陳寔 杜夔 李意其 普淨 貂蟬 甄宓 大喬 小喬 黃月英 孟公威 張奐 鄧展 司馬芝';
   // 謀士與猛將（影響守城時的兵種與能力）
   var STR = ('荀彧 荀攸 郭嘉 程昱 賈詡 劉曄 蔣濟 陳群 鍾繇 華歆 王朗 辛毗 董昭 杜襲 桓階 陳矯 毛玠 崔琰 楊修 司馬朗 司馬懿 司馬孚 賈充 鍾會 李儒 陳宮 許汜 王楷 蒯越 蒯良 伊籍 韓嵩 王粲 傅巽 劉先 宋忠 閻圃 楊松 張修 黃權 法正 張松 王累 鄭度 劉巴 許靖 秦宓 譙周 杜瓊 董和 彭羕 呂乂 王商 關靖 劉虞 齊周 楊阜 成公英 田豐 沮授 許攸 逢紀 郭圖 辛評 審配 陳琳 王修 魯肅 張昭 虞翻 張紘 顧雍 諸葛瑾 闞澤 步騭 駱統 陸績 嚴畯 薛綜 程秉 是儀 胡綜 諸葛亮 龐統 徐庶 馬良 馬謖 簡雍 孫乾 糜竺 費禕 董允 蔣琬 楊儀 郤正 來敏 陳登 陳珪 孔融 王允 盧植 張角 張寶 唐周 張魯 木鹿 朵思').split(' ');
   var BRAVE = ('許褚 典韋 夏侯惇 夏侯淵 張遼 徐晃 張郃 曹彰 文鴦 呂布 華雄 高順 黃忠 魏延 周倉 管亥 張衛 嚴顏 張任 孟獲 祝融 兀突骨 沙摩柯 趙雲 公孫瓚 馬超 龐德 閻行 顏良 文醜 麴義 孫策 太史慈 甘寧 周泰 凌統 丁奉 關羽 張飛 關興 張苞 姜維 紀靈 張繡 胡車兒').split(' ');
@@ -33,7 +50,11 @@
   C.NEUTRAL.gens.forEach(function (n) { if (!Ro.owner[n]) Ro.owner[n] = 'neutral'; });
   Object.keys(RAW).forEach(function (f) { RAW[f].split(/\s+/).forEach(function (n) { if (n && !Ro.owner[n]) Ro.owner[n] = f; }); });
   Object.keys(Ro.owner).forEach(function (n) { var f = Ro.owner[n]; (Ro.fac[f] = Ro.fac[f] || []).push(n); Ro.all.push(n); });
-  Ro.count = Ro.all.length;
+  // 在野武將：沒有勢力的名字加進在野名單
+  Ro.wanderers = [];
+  if (S.Off && S.Off.WANDER) WANDER_MORE.split(' ').forEach(function (n) { if (n && !Ro.owner[n] && S.Off.WANDER.indexOf(n) < 0) S.Off.WANDER.push(n); });
+  if (S.Off && S.Off.WANDER) Ro.wanderers = S.Off.WANDER.filter(function (n) { return !Ro.owner[n]; });
+  Ro.count = Ro.all.length + Ro.wanderers.length;
   Ro.isStr = function (n) { return !!strSet[n]; };
   Ro.isBrave = function (n) { return !!braveSet[n]; };
 

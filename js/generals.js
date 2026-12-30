@@ -131,7 +131,7 @@
   }
 
   // ---- 每幀：敵將放招、衝刺、跳躍；預警計時 ----
-  function isGen(e) { return !e.dead && e.kind === 'mon' && (e.cityBoss || e.deputy || e.siegeGen) && e.side !== 0; }
+  function isGen(e) { return !e.dead && e.kind === 'mon' && (e.cityBoss || e.deputy || e.siegeGen || e.roamGen) && e.side !== 0; }
   function genName(e) { var n = (e.name || '').split('・'); return n[n.length - 1]; }
   function update(L, dt) {
     var me = G.me;
