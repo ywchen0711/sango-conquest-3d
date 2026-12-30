@@ -120,7 +120,7 @@
     var q = C.ensure(G.hero), lbl = '';
     Object.keys(C.CITIES).forEach(function (k) {
       var c = C.CITIES[k], base = terrain(c.x, c.y).h, p = project(c.x, base + 4.4, c.y), o = q.own[k], f = C.facOf(o), mine = o === q.fac, can = C.canEnter(G.hero, k);
-      lbl += '<button class="c3' + (mine ? ' mine' : '') + (can && !mine ? ' can' : '') + (G.L && G.L.city === k ? ' here' : '') + '" data-city="' + k + '" style="left:' + p.x.toFixed(2) + '%;top:' + p.y.toFixed(2) + '%;border-color:' + f.color + '" title="' + c.name + '：' + C.facName(o) + (o !== q.fac ? '・守將 ' + C.general(o, k) : '') + '・等級 ' + C.lvl(G.hero, k) + '">' + c.name + '</button>';
+      lbl += '<button class="c3 city' + (mine ? ' mine' : '') + (can && !mine ? ' can' : '') + (G.L && G.L.city === k ? ' here' : '') + '" data-city="' + k + '" style="left:' + p.x.toFixed(2) + '%;top:' + p.y.toFixed(2) + '%;border-color:' + f.color + '" title="' + c.name + '：' + C.facName(o) + (o !== q.fac ? '・守將 ' + C.general(o, k) : '') + '・等級 ' + C.lvl(G.hero, k) + '">' + c.name + '</button>';
     });
     holder.innerHTML = '<div class="cmap3"></div>';
     var box = holder.firstChild; box.appendChild(cvs); box.insertAdjacentHTML('beforeend', '<div class="c3lbl">' + lbl + '</div>');
