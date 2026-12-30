@@ -6,7 +6,7 @@
   'use strict';
   var G = S.G, Rd = S.Render, W3 = S.W3;
   var draw2d = Rd.draw, toWorld2d = Rd.toWorld;
-  var CAM = null;
+  var CAM = null, PAN = { x: 0, y: 0, L: null, back: 0 };
   window.Oath.view3d = W3.on();
   function nop() { }
   var NOCTX = new Proxy({}, { get: function (t, k) { return k === 'measureText' ? function () { return { width: 0 } } : nop; }, set: function () { return true; } });
@@ -28,9 +28,14 @@
     var rz = me._rz3 == null ? S.Relief.zAt(L, me.x, me.y) : me._rz3, camH = rz * E;
     var shake = null;
     if (S.Wild && S.Wild.shakeT > 0) { var sh = T * 0.12 * S.Wild.shakeT / 0.4; shake = [(Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh]; }
-    CAM = { W: W, H: H, k: k, x: me.x, y: me.y, h: camH };
+    // 自由拖曳：鏡頭中心 = 主角 + 拖曳的偏移（最多 16 格）
+    if (PAN.L !== L) { PAN.x = PAN.y = 0; PAN.L = L; }
+    var pd = Math.hypot(PAN.x, PAN.y); if (pd > 16) { PAN.x *= 16 / pd; PAN.y *= 16 / pd; }
+    if (PAN.back) { PAN.x *= 0.82; PAN.y *= 0.82; if (Math.hypot(PAN.x, PAN.y) < 0.05) { PAN.x = PAN.y = 0; PAN.back = 0; } }
+    var cx = me.x + PAN.x, cy = me.y + PAN.y;
+    CAM = { W: W, H: H, k: k, x: cx, y: cy, h: camH };
     W3.show();
-    var ok = W3.render(L, me, W, H, k, me.x, me.y, camH, shake);
+    var ok = W3.render(L, me, W, H, k, cx, cy, camH, shake);
     if (!ok) { CAM = null; return draw2d(canvas); }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
@@ -38,7 +43,7 @@
     // 跟 3D 鏡頭一樣的換算（含視角旋轉）：地面先轉 ANG，再 x 往右 k；y 往下 k·sin；高度往上 k·cos
     var an = W3.ang ? W3.ang() : 0, ca = Math.cos(an), sa = Math.sin(an);
     var A = k * ca, Cx = -k * sa, B = k * SN * sa, D = k * SN * ca;
-    var ox = W / 2 + (shake ? shake[0] : 0) - (A * me.x + Cx * me.y), oy = H / 2 + camH * k * CS + (shake ? shake[1] : 0) - (B * me.x + D * me.y);
+    var ox = W / 2 + (shake ? shake[0] : 0) - (A * cx + Cx * cy), oy = H / 2 + camH * k * CS + (shake ? shake[1] : 0) - (B * cx + D * cy);
     function P(x, y) { return [A * x + Cx * y + ox, B * x + D * y + oy]; }
     function LZ(x, y) { return S.Relief.zAt(L, x, y) * E * k * CS; }
     function PZ(x, y) { var p = P(x, y); p[1] -= LZ(x, y); return p; }
@@ -51,11 +56,11 @@
       g.save(); g.setTransform(A, B, Cx, D, ox, oy);
       try { fn(function (x) { return x; }, function (y) { return y; }, T / k, px / k); } finally { g.restore(); }
     }
-    Rd.camX = me.x; Rd.camY = me.y;
+    Rd.camX = cx; Rd.camY = cy;
     Rd.toScreen = function (x, y) { return PZ(x, y); };
     var px = Math.max(1, Math.round(T / 16));
     var view = 13;
-    function inView(o) { var dx = o.x - me.x, dy = o.y - me.y; return dx * dx + dy * dy <= view * view + 4; }
+    function inView(o) { var dx = o.x - cx, dy = o.y - cy; return dx * dx + dy * dy <= view * view + 4; }
     var FH = 1.25 * k * CS;      // 人偶高度（螢幕上）
 
     if (S.Events) legacy(function (fx, fy, t, p) { S.Events.draw(g, L, fx, function (y) { return fy(y); }, t, p); });
@@ -133,31 +138,48 @@
     if (G.showMap) minimap(g, L, W, H);
   };
 
-  // ---- 轉視角：Z／X 每次轉 90 度；或按住滑鼠中鍵左右拖曳 ----
+  // ---- 視角：360 度自由轉、自由拖曳 ----
+  //   中鍵拖曳：拖曳畫面；Shift＋中鍵左右拖曳：自由轉；按住 Z／X：持續轉（點一下轉一小段）；只點中鍵：畫面回到主角
   var FACE = ['北', '西', '南', '東'];
-  function turn(d) {
-    if (!W3.on() || !W3.rotate) return;
-    var r = W3.rotate(d);
-    if (G.msg) G.msg('視角：面向' + FACE[r] + '（Z／X 或中鍵拖曳轉視角）', '#c8c0a8');
-  }
-  Rd.turn = turn;
+  Rd.turn = function (d) { if (W3.on() && W3.rotate) W3.rotate(d); };
+  Rd.pan = function () { return { x: PAN.x, y: PAN.y }; };
+  Rd.recenter = function () { PAN.back = 1; };
+  Rd.panBy = function (dxp, dyp) {                     // 螢幕上拖了 (dxp, dyp) 像素：反算成世界的位移
+    if (!CAM) return;
+    var a = W3.ang ? W3.ang() : 0, c = Math.cos(a), s = Math.sin(a), u = -dxp * Rd.dpr / CAM.k, v = -dyp * Rd.dpr / (CAM.k * W3.SN);
+    PAN.x += c * u + s * v; PAN.y += -s * u + c * v; PAN.back = 0;
+  };
+  var spin = 0, spinT = 0;
+  function faceMsg() { if (G.msg) G.msg('視角：面向' + FACE[W3.rot()] + '（中鍵拖曳移動畫面，Shift＋中鍵或按住 Z／X 轉視角，點中鍵回到主角）', '#c8c0a8'); }
   window.addEventListener('keydown', function (ev) {
     if (!G.hero || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
     var gm = document.getElementById('game'); if (gm && gm.hidden) return;
     var k = ev.key.toLowerCase();
-    if (k === 'z') turn(-1); else if (k === 'x') turn(1);
+    if ((k === 'z' || k === 'x') && W3.on() && W3.turnBy) { if (!ev.repeat) { spin = k === 'z' ? -1 : 1; W3.turnBy(spin * 0.26); spinT = performance.now(); } }
   });
+  window.addEventListener('keyup', function (ev) { var k = ev.key.toLowerCase(); if ((k === 'z' || k === 'x') && spin) { spin = 0; faceMsg(); } });
+  (function tick() {                                   // 按住 Z／X：每秒轉 120 度
+    var now = performance.now();
+    if (spin && W3.turnBy && now - spinT > 180) W3.turnBy(spin * 2.1 * Math.min(0.05, (now - (tick.t || now)) / 1000));
+    tick.t = now; requestAnimationFrame(tick);
+  })();
   var mid = null;
   document.addEventListener('mousedown', function (ev) {
     if (ev.button !== 1 || !ev.target.closest || !ev.target.closest('#view, #view3d')) return;
-    ev.preventDefault(); mid = { x: ev.clientX };
+    ev.preventDefault(); mid = { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, rot: ev.shiftKey, moved: 0 };
   });
   document.addEventListener('mousemove', function (ev) {
     if (!mid) return;
-    var dx = ev.clientX - mid.x;
-    if (Math.abs(dx) > 70) { turn(dx > 0 ? 1 : -1); mid.x = ev.clientX; }
+    var dx = ev.clientX - mid.x, dy = ev.clientY - mid.y; mid.x = ev.clientX; mid.y = ev.clientY;
+    if (Math.hypot(ev.clientX - mid.x0, ev.clientY - mid.y0) > 4) mid.moved = 1;
+    if (mid.rot || ev.shiftKey) { if (W3.turnBy) { W3.turnBy(dx * 0.008); W3.snapAng(); } }
+    else Rd.panBy(dx, dy);
   });
-  document.addEventListener('mouseup', function (ev) { if (ev.button === 1) mid = null; });
+  document.addEventListener('mouseup', function (ev) {
+    if (ev.button !== 1 || !mid) return;
+    if (!mid.moved) Rd.recenter(); else if (mid.rot) faceMsg();
+    mid = null;
+  });
   document.addEventListener('auxclick', function (ev) { if (ev.button === 1 && ev.target.closest && ev.target.closest('#view, #view3d')) ev.preventDefault(); });
 
   document.addEventListener('click', function (ev) {

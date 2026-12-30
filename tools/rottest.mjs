@@ -1,4 +1,4 @@
-// 轉視角：Z／X 每次 90 度；四個方向畫面座標與點擊換算一致、點怪物打得到、中鍵拖曳。node tools/rottest.mjs [截圖資料夾]
+// 視角：360 度自由轉與拖曳畫面；四個方向與任意角度＋拖曳後，畫面座標與點擊換算一致、點怪物打得到；按鍵與中鍵操作。node tools/rottest.mjs [截圖資料夾]
 import { createRequire } from 'module';
 const require = createRequire('C:/WulinBricks/package.json');
 const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
@@ -39,12 +39,22 @@ const sc = await ev(() => { const S = Sango, Rd = S.Render, m = window._m, p = R
 await page.mouse.move(sc.x, sc.y); await wait(150); await page.mouse.down(); await wait(1600); await page.mouse.up(); await wait(300);
 const hit = await ev(() => ({ hover: !!Sango.G.hover, dmg: Math.round(window._hp0 - window._m.hp) }));
 ok(hit.dmg > 0, 'clicking a monster in a turned view attacks it ' + JSON.stringify(hit));
-// 按鍵與中鍵拖曳
-const k1 = await ev(() => Sango.W3.rot()); await page.keyboard.press('x'); const k2 = await ev(() => Sango.W3.rot()); await page.keyboard.press('z'); await page.keyboard.press('z'); const k3 = await ev(() => Sango.W3.rot());
-await page.mouse.move(700, 400); await page.mouse.down({ button: 'middle' }); await page.mouse.move(800, 400, { steps: 5 }); await page.mouse.up({ button: 'middle' }); const k4 = await ev(() => Sango.W3.rot());
-ok(k2 === (k1 + 1) % 4 && k3 === (k1 + 3) % 4 && k4 === k1, 'Z/X keys and middle-drag turn the view ' + JSON.stringify([k1, k2, k3, k4]));
-await wait(600);
-const an = await ev(() => +(Sango.W3.ang() % (Math.PI * 2)).toFixed(2));
-ok(Math.abs(an - k4 * Math.PI / 2) < 0.05 || Math.abs(an + (4 - k4) * Math.PI / 2) < 0.05, 'view eases to the new angle ' + an);
+// 自由角度＋拖曳偏移：換算仍一致
+const fr = await ev(async () => { const S = Sango, G = S.G, W3 = S.W3, Rd = S.Render; W3.setAng(0.7, true); Rd.panBy(120, -60); await new Promise(z => setTimeout(z, 300));
+  const me = G.me, dpr = Rd.dpr, pan = Rd.pan(); let err = 0; const L = G.L, z0 = S.Relief.zAt(L, me.x, me.y); for (const [dx, dy] of [[3, 0], [0, 3], [-2, 2], [4, -3], [1, 1], [-3, 0], [0, -2]]) { const x = me.x + pan.x + dx, y = me.y + pan.y + dy; if (S.Relief.zAt(L, x, y) !== z0) continue; const p = Rd.toScreen(x, y), w = Rd.toWorld(p[0] / dpr, p[1] / dpr); err = Math.max(err, Math.hypot(w.x - x, w.y - y)); }
+  const c = Rd.toScreen(me.x + pan.x, me.y + pan.y), cv = document.getElementById('view'); return { err: +err.toFixed(2), pan: Math.hypot(pan.x, pan.y).toFixed(1), center: [Math.round(c[0] - cv.width / 2), Math.round(c[1] - cv.height / 2)] }; });
+ok(fr.err < 0.6 && fr.pan > 2, 'free angle + panned camera: screen <-> world still matches ' + JSON.stringify(fr));
+await shot('rot-free');
+// 按鍵與中鍵
+await ev(() => { Sango.W3.setAng(0, true); Sango.Render.recenter(); }); await wait(600);
+const a0 = await ev(() => Sango.W3.target()); await page.keyboard.down('x'); await wait(700); await page.keyboard.up('x'); const a1 = await ev(() => Sango.W3.target());
+await page.keyboard.press('z'); const a2 = await ev(() => Sango.W3.target());
+ok(a1 - a0 > 0.8 && a2 < a1 && a1 - a2 < 0.4, 'holding X spins freely, tapping Z turns a little ' + JSON.stringify([a0, a1, a2].map(x => +x.toFixed(2))));
+const p0 = await ev(() => Sango.Render.pan()); await page.mouse.move(700, 400); await page.mouse.down({ button: 'middle' }); await page.mouse.move(820, 470, { steps: 6 }); await page.mouse.up({ button: 'middle' }); const p1 = await ev(() => Sango.Render.pan());
+ok(Math.hypot(p1.x - p0.x, p1.y - p0.y) > 2, 'middle-drag pans the view ' + JSON.stringify([p0, p1]));
+await page.mouse.move(700, 400); await page.mouse.down({ button: 'middle' }); await page.mouse.up({ button: 'middle' }); await wait(800); const p2 = await ev(() => Sango.Render.pan());
+ok(Math.hypot(p2.x, p2.y) < 0.2, 'middle click recenters on the hero ' + JSON.stringify(p2));
+const b0 = await ev(() => Sango.W3.target()); await page.keyboard.down('Shift'); await page.mouse.move(700, 400); await page.mouse.down({ button: 'middle' }); await page.mouse.move(850, 400, { steps: 6 }); await page.mouse.up({ button: 'middle' }); await page.keyboard.up('Shift'); const b1 = await ev(() => Sango.W3.target());
+ok(Math.abs(b1 - b0 - 1.2) < 0.2, 'shift + middle-drag rotates freely ' + JSON.stringify([b0, b1].map(x => +x.toFixed(2))));
 ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
 await b.close();

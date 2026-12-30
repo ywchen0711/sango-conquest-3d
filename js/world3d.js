@@ -12,12 +12,15 @@
   W3.set = function (v) { localStorage.setItem(KEY, v ? '3d' : '2d'); if (cvs) cvs.style.display = v ? '' : 'none'; };
   var PITCH = 52 * Math.PI / 180, SN = Math.sin(PITCH), CS = Math.cos(PITCH);
   W3.SN = SN; W3.CS = CS;
-  // 視角旋轉：每次 90 度（ROT 0–3），ANG 是畫面上平滑轉過去的角度
-  var ROT = 0, ANG = 0;
-  W3.rotate = function (d) { ROT = ((ROT + d) % 4 + 4) % 4; return ROT; };
-  W3.rot = function () { return ROT; };
+  // 視角旋轉：360 度自由轉。TA 是目標角度，ANG 是畫面上平滑轉過去的角度；rotate(d) 轉 d 個 90 度
+  var TA = 0, ANG = 0, Q = Math.PI / 2;
+  W3.rotate = function (d) { TA = Math.round(TA / Q + d) * Q; return W3.rot(); };
+  W3.turnBy = function (a) { TA += a; };
+  W3.setAng = function (a, now) { TA = a; if (now) ANG = a; };
+  W3.rot = function () { return ((Math.round(TA / Q) % 4) + 4) % 4; };
   W3.ang = function () { return ANG; };
-  W3.snapAng = function () { ANG = ROT * Math.PI / 2; };
+  W3.target = function () { return TA; };
+  W3.snapAng = function () { ANG = TA; };
   var R = null, scene, cam, sun, hemi, cvs = null, cur = null, figs = new Map(), objM = new Map(), itemM = new Map(), projM = [], fxM = [], areaM = [], teleM = [], chipsA = [], chipGeo = null, chipMat = {};
   var E = 0.5, XR = null, XM = null;
 
@@ -284,9 +287,9 @@
     // 鏡頭
     var hw = W / 2 / k, hh = H / 2 / k;
     cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix();
-    var goal = ROT * Math.PI / 2, dA = ((goal - ANG) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    var goal = TA, dA = goal - ANG;
     var rnow = performance.now() / 1000, rdt = Math.min(.1, Math.max(0, rnow - (W3.rT || rnow))); W3.rT = rnow;   // 轉視角用真實時間（暫停時也轉得動）
-    ANG = Math.abs(dA) < 1e-3 ? goal : ANG + dA * Math.min(1, rdt * 12);
+    ANG = Math.abs(dA) < 1e-3 ? goal : ANG + dA * Math.min(1, rdt * 14);
     var sa = Math.sin(ANG), ca = Math.cos(ANG);
     var tgt = new T.Vector3(camX, camH, camY);
     // 螢幕右 = 世界 (cos, 0, −sin)；螢幕往下（地面）= 朝向鏡頭 (sin, cos)；把 2D 的晃動換算進去
