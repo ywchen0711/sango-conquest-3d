@@ -23,8 +23,8 @@ await go('luoyang');
 // 三段連擊：第三下傷害較高、有重擊
 const cb = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me; L.ents.forEach(e => { if (e.kind === 'mon' && !e.cityBoss) e.dead = true; });
   const m = S.spawnMonster(L, 'brigand', me.x + 1, me.y, { mlvl: 1 }); m.maxHp = m.hp = 1e9; m.speed = 0; m.dmg = 0; m.def = 0; m.res = {};
-  const d = [], ns = []; for (let i = 0; i < 6; i++) { me.busy = 0; m.x = me.x + 1; m.y = me.y; const h0 = m.hp; const r = S.attack(m); d.push(Math.round(h0 - m.hp)); ns.push(me.comboN + ':' + r); await new Promise(r => setTimeout(r, 120)); }
-  return { d, ns, stop: G.hitStop !== undefined }; });
+  const d = [], ns = [], rnd0 = Math.random; Math.random = () => 0.5; for (let i = 0; i < 6; i++) { me.busy = 0; m.x = me.x + 1; m.y = me.y; const h0 = m.hp; const r = S.attack(m); d.push(Math.round(h0 - m.hp)); ns.push(me.comboN + ':' + r); await new Promise(r => setTimeout(r, 120)); }
+  Math.random = rnd0; return { d, ns, stop: G.hitStop !== undefined }; });
 const avg = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 ok(cb.d[2] > avg([cb.d[0], cb.d[1], cb.d[3], cb.d[4]]) * 1.25 && cb.d[5] > avg([cb.d[3], cb.d[4]]) * 1.25, 'every 3rd basic attack is a heavy hit ' + JSON.stringify(cb));
 // 翻滾：位移、無敵

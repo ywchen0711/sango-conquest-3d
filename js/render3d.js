@@ -35,22 +35,33 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = false;
-    // 跟 3D 鏡頭一樣的換算：x 往右 k；y 往下 k·sin；高度往上 k·cos
-    var ox = W / 2 - me.x * k + (shake ? shake[0] : 0), oy = H / 2 - me.y * k * SN + camH * k * CS + (shake ? shake[1] : 0);
+    // 跟 3D 鏡頭一樣的換算（含視角旋轉）：地面先轉 ANG，再 x 往右 k；y 往下 k·sin；高度往上 k·cos
+    var an = W3.ang ? W3.ang() : 0, ca = Math.cos(an), sa = Math.sin(an);
+    var A = k * ca, Cx = -k * sa, B = k * SN * sa, D = k * SN * ca;
+    var ox = W / 2 + (shake ? shake[0] : 0) - (A * me.x + Cx * me.y), oy = H / 2 + camH * k * CS + (shake ? shake[1] : 0) - (B * me.x + D * me.y);
+    function P(x, y) { return [A * x + Cx * y + ox, B * x + D * y + oy]; }
+    function LZ(x, y) { return S.Relief.zAt(L, x, y) * E * k * CS; }
+    function PZ(x, y) { var p = P(x, y); p[1] -= LZ(x, y); return p; }
+    // 舊的模組（裂縫、野外特效）只會用 sx(x)、sy(y) 分開算：轉了視角時改用畫布的仿射變換畫地面圖樣
+    var rotated = Math.abs(sa) > 1e-3 || ca < 0;
     function sx(x) { return x * k + ox; }
     function sy(y) { return y * k * SN + oy; }
-    function LZ(x, y) { return S.Relief.zAt(L, x, y) * E * k * CS; }
+    function legacy(fn) {
+      if (!rotated) return fn(sx, sy, T, px);
+      g.save(); g.setTransform(A, B, Cx, D, ox, oy);
+      try { fn(function (x) { return x; }, function (y) { return y; }, T / k, px / k); } finally { g.restore(); }
+    }
     Rd.camX = me.x; Rd.camY = me.y;
-    Rd.toScreen = function (x, y) { return [sx(x), sy(y) - LZ(x, y)]; };
+    Rd.toScreen = function (x, y) { return PZ(x, y); };
     var px = Math.max(1, Math.round(T / 16));
     var view = 13;
     function inView(o) { var dx = o.x - me.x, dy = o.y - me.y; return dx * dx + dy * dy <= view * view + 4; }
     var FH = 1.25 * k * CS;      // 人偶高度（螢幕上）
 
-    if (S.Events) S.Events.draw(g, L, sx, function (y) { return sy(y); }, T, px);
+    if (S.Events) legacy(function (fx, fy, t, p) { S.Events.draw(g, L, fx, function (y) { return fy(y); }, t, p); });
     // 地圖物件的名稱（圖示交給 3D）
     L.objs.forEach(function (o) {
-      var X = sx(o.x), Y = sy(o.y) - LZ(o.x, o.y);
+      var Q = PZ(o.x, o.y), X = Q[0], Y = Q[1];
       if (X < -200 || X > W + 200 || Y < -100 || Y > H + 200) return;
       var lift = o.kind === 'npc' && !o.chest ? FH * 0.3 : 0;
       S.drawObj(NOCTX, o, X, Y - lift, T, px, label);
@@ -58,7 +69,7 @@
     // 地上的物品標籤
     Rd.labels = [];
     L.items.forEach(function (it) {
-      var X = sx(it.x), Y = sy(it.y) - LZ(it.x, it.y);
+      var Q = PZ(it.x, it.y), X = Q[0], Y = Q[1];
       if (X < -100 || X > W + 100 || Y < -50 || Y > H + 100) return;
       if (it.gold) Rd.labels.push(label(g, it.gold + ' 金', X, Y - T * 0.35, '#f8d838', it));
       else Rd.labels.push(label(g, S.itemName(it.it), X, Y - T * 0.4, S.itemColor(it.it), it));
@@ -66,7 +77,7 @@
     // 單位：血條、名字、泡泡、狀態
     L.ents.forEach(function (e) {
       if (e.dead || e.kind === 'trap' || !inView(e) || (W3.hidden && W3.hidden(e))) return;
-      var X = sx(e.x), Y = sy(e.y) - (e._rz3 != null ? e._rz3 : S.Relief.zAt(L, e.x, e.y)) * E * k * CS, sc = e.scale || 1;
+      var Q = P(e.x, e.y), X = Q[0], Y = Q[1] - (e._rz3 != null ? e._rz3 : S.Relief.zAt(L, e.x, e.y)) * E * k * CS, sc = e.scale || 1;
       var top = Y - FH * sc * (e.fort === 'gate' ? 2.4 : e.fort ? 1.9 : e.sprite === 'cavalry' || e.sprite === 'heavycav' || e.sprite === 'horsearcher' || e.sprite === 'elephant' ? 1.25 : 1);
       if (e.kind === 'mon' && S.Events) S.Events.drawAura(g, e, X, Y, T, px, sc, G.time || 0);
       if (e.kind === 'mon' && S.MonAI) S.MonAI.drawOver(g, e, X, Y, T, px, sc, T * sc);
@@ -83,13 +94,13 @@
     });
     // 職業的特殊投射物、特效：還是用 2D 畫（3D 那邊就跳過）
     L.projs.forEach(function (p) {
-      var X = sx(p.x), Y = sy(p.y) - LZ(p.x, p.y) - k * CS * 0.55;
+      var Q = PZ(p.x, p.y), X = Q[0], Y = Q[1] - k * CS * 0.55;
       p._2d = !!(S.CS && S.CS.drawProj(g, p, X, Y, T, px));
     });
     L.fx.forEach(function (f) {
-      var kk = f.t / f.dur, X = sx(f.x), Y = sy(f.y) - LZ(f.x, f.y);
+      var kk = f.t / f.dur, Q = PZ(f.x, f.y), X = Q[0], Y = Q[1];
       f._2d = false;
-      if (S.CS && S.CS.drawFx(g, f, X, Y - k * CS * 0.4, T, px, function (x, y) { return [sx(x), sy(y) - LZ(x, y) - k * CS * 0.4]; })) { f._2d = true; return; }
+      if (S.CS && S.CS.drawFx(g, f, X, Y - k * CS * 0.4, T, px, function (x, y) { var q = PZ(x, y); q[1] -= k * CS * 0.4; return q; })) { f._2d = true; return; }
       if (f.kind === 'text') {
         if (!inView(f)) return;
         g.globalAlpha = 1 - kk * kk;
@@ -103,7 +114,7 @@
         g.globalAlpha = 1;
       }
     });
-    if (S.Wild) S.Wild.draw(g, L, sx, sy, T, px, W, H);
+    if (S.Wild) legacy(function (fx, fy, t, p) { S.Wild.draw(g, L, fx, fy, t, p, W, H); });
     if (S.Events && S.Events.hud) S.Events.hud(g, L, W, H, Rd.dpr);
     // 滑鼠指著的怪物
     var hv2 = G.hover;
@@ -121,6 +132,33 @@
     }
     if (G.showMap) minimap(g, L, W, H);
   };
+
+  // ---- 轉視角：Z／X 每次轉 90 度；或按住滑鼠中鍵左右拖曳 ----
+  var FACE = ['北', '西', '南', '東'];
+  function turn(d) {
+    if (!W3.on() || !W3.rotate) return;
+    var r = W3.rotate(d);
+    if (G.msg) G.msg('視角：面向' + FACE[r] + '（Z／X 或中鍵拖曳轉視角）', '#c8c0a8');
+  }
+  Rd.turn = turn;
+  window.addEventListener('keydown', function (ev) {
+    if (!G.hero || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+    var gm = document.getElementById('game'); if (gm && gm.hidden) return;
+    var k = ev.key.toLowerCase();
+    if (k === 'z') turn(-1); else if (k === 'x') turn(1);
+  });
+  var mid = null;
+  document.addEventListener('mousedown', function (ev) {
+    if (ev.button !== 1 || !ev.target.closest || !ev.target.closest('#view, #view3d')) return;
+    ev.preventDefault(); mid = { x: ev.clientX };
+  });
+  document.addEventListener('mousemove', function (ev) {
+    if (!mid) return;
+    var dx = ev.clientX - mid.x;
+    if (Math.abs(dx) > 70) { turn(dx > 0 ? 1 : -1); mid.x = ev.clientX; }
+  });
+  document.addEventListener('mouseup', function (ev) { if (ev.button === 1) mid = null; });
+  document.addEventListener('auxclick', function (ev) { if (ev.button === 1 && ev.target.closest && ev.target.closest('#view, #view3d')) ev.preventDefault(); });
 
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('#btn-3d'); if (!b) return;

@@ -12,6 +12,12 @@
   W3.set = function (v) { localStorage.setItem(KEY, v ? '3d' : '2d'); if (cvs) cvs.style.display = v ? '' : 'none'; };
   var PITCH = 52 * Math.PI / 180, SN = Math.sin(PITCH), CS = Math.cos(PITCH);
   W3.SN = SN; W3.CS = CS;
+  // 視角旋轉：每次 90 度（ROT 0–3），ANG 是畫面上平滑轉過去的角度
+  var ROT = 0, ANG = 0;
+  W3.rotate = function (d) { ROT = ((ROT + d) % 4 + 4) % 4; return ROT; };
+  W3.rot = function () { return ROT; };
+  W3.ang = function () { return ANG; };
+  W3.snapAng = function () { ANG = ROT * Math.PI / 2; };
   var R = null, scene, cam, sun, hemi, cvs = null, cur = null, figs = new Map(), objM = new Map(), itemM = new Map(), projM = [], fxM = [], areaM = [], teleM = [], chipsA = [], chipGeo = null, chipMat = {};
   var E = 0.5, XR = null, XM = null;
 
@@ -278,11 +284,14 @@
     // 鏡頭
     var hw = W / 2 / k, hh = H / 2 / k;
     cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix();
-    var tx = camX + (shake ? shake[0] / k : 0), ty = camY, th = camH;
-    var tgt = new T.Vector3(tx, th, ty);
-    // 螢幕往上 = 世界 (0, cos, −sin)；把 2D 的晃動換算進去
-    if (shake) tgt.add(new T.Vector3(0, -CS * shake[1] / k, SN * shake[1] / k));
-    cam.position.set(tgt.x, tgt.y + 120 * SN, tgt.z + 120 * CS); cam.lookAt(tgt);
+    var goal = ROT * Math.PI / 2, dA = ((goal - ANG) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    var rnow = performance.now() / 1000, rdt = Math.min(.1, Math.max(0, rnow - (W3.rT || rnow))); W3.rT = rnow;   // 轉視角用真實時間（暫停時也轉得動）
+    ANG = Math.abs(dA) < 1e-3 ? goal : ANG + dA * Math.min(1, rdt * 12);
+    var sa = Math.sin(ANG), ca = Math.cos(ANG);
+    var tgt = new T.Vector3(camX, camH, camY);
+    // 螢幕右 = 世界 (cos, 0, −sin)；螢幕往下（地面）= 朝向鏡頭 (sin, cos)；把 2D 的晃動換算進去
+    if (shake) { var s0 = shake[0] / k, s1 = shake[1] / k; tgt.x += ca * s0 + sa * SN * s1; tgt.z += -sa * s0 + ca * SN * s1; tgt.y -= CS * s1; }
+    cam.position.set(tgt.x + sa * 120 * CS, tgt.y + 120 * SN, tgt.z + ca * 120 * CS); cam.up.set(0, 1, 0); cam.lookAt(tgt);
     sun.position.set(tgt.x + 30, tgt.y + 60, tgt.z + 18); sun.target.position.copy(tgt);
     // 物件
     var seenO = new Set();
@@ -434,7 +443,8 @@
     // 牆後輪廓：只有在主角和鏡頭之間真的有牆或高地擋住時才畫（不然會連主角自己的背面一起畫出來，整個人發白）
     function blocked() {
       var y0 = (me._rz3 || 0) * E;
-      for (var d = .6; d < 16; d += .35) { var ty = me.y + CS * d, hy = y0 + .9 + SN * d; for (var ox = -.3; ox <= .3; ox += .3) if (zTop(cur, me.x + ox, ty) > hy) return true; }
+      var bs = Math.sin(ANG), bc = Math.cos(ANG);
+      for (var d = .6; d < 16; d += .35) { var hy = y0 + .9 + SN * d; for (var ox = -.3; ox <= .3; ox += .3) if (zTop(cur, me.x + bs * CS * d + bc * ox, me.y + bc * CS * d - bs * ox) > hy) return true; }
       return false;
     }
     if (hr && !hr.dying && cur && blocked()) {
@@ -532,12 +542,14 @@
   }
   // 螢幕 → 地面格子（正交鏡頭：沿視線從高往低找第一個踩得到的格子）
   W3.pick = function (L, sx, sy, W, H, k, camX, camY, camH) {
-    var x = camX + (sx - W / 2) / k, dyv = (sy - H / 2) / k, top = (L.zmax || 0) * E + 1;
+    var u = (sx - W / 2) / k, dyv = (sy - H / 2) / k, top = (L.zmax || 0) * E + 1, s = Math.sin(ANG), c = Math.cos(ANG);
+    // 畫面座標 (u, v) 轉回世界：dx = c·u + s·v，dy = −s·u + c·v
+    var at = function (v) { return { x: camX + c * u + s * v, y: camY - s * u + c * v }; };
     for (var h = top; h >= -0.01; h -= .25) {
-      var y = camY + (dyv + (h - camH) * CS) / SN;
-      if (zTop(L, x, y) >= h - .01) return { x: x, y: y };
+      var p = at((dyv + (h - camH) * CS) / SN);
+      if (zTop(L, p.x, p.y) >= h - .01) return p;
     }
-    return { x: x, y: camY + (dyv - camH * CS) / SN };
+    return at((dyv - camH * CS) / SN);
   };
   W3.canvas = function () { return cvs; };
   W3.hide = function () { if (cvs) cvs.style.visibility = 'hidden'; };

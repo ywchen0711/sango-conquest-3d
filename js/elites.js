@@ -148,7 +148,7 @@
   C.go = function () {
     var r = go0.apply(this, arguments);
     if (G.L && G.L.city) {
-      try { E.populate(G.L); } catch (err) { console.error(err); }
+      try { E.populate(G.L); harden(G.L); if (E.on) empower(G.L); } catch (err) { console.error(err); }   // 一進城就套用，不等下一次檢查
       var m = E.powMul(); if (m.hp > 1 && G.hero && G.hero.conq && G.hero.conq.own[G.L.city] !== G.hero.conq.fac) G.msg('我軍勢大，敵軍嚴陣以待：生命 +' + Math.round((m.hp - 1) * 100) + '%、攻擊 +' + Math.round((m.dmg - 1) * 100) + '%', '#e0a080');
     }
     return r;
