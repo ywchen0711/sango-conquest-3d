@@ -55,6 +55,9 @@ const tn = await ev(() => { const S = Sango, G = S.G, L = G.L, o = L.assault.tun
 ok(tn && tn.inside, 'tunnel well leads inside the walls (' + tunCity + ') ' + JSON.stringify(tn));
 // 地形截圖
 for (const id of ['jiangxia', 'hanzhong', 'jianning', 'wuwei', 'xuchang']) { await go(id); await ev(() => { const G = Sango.G; G.me.x = G.L.center.x; G.me.y = G.L.center.y + 9; }); await wait(1500); await shot('a-' + id); }
+// 亂世輪迴：第二輪起每城有詞綴、等級更高
+const cy = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, h = G.hero; const lv0 = C.lvl(h, 'wan'); h.cycle = 2; const lv1 = C.lvl(h, 'wan'); const q = C.ensure(h); if (q.own.wan === q.fac) q.own.wan = 'neutral'; C.go('wan', null, true); await new Promise(r => setTimeout(r, 500)); const as = G.L.assault; const r = { lv0, lv1, muts: as.muts, hud: document.getElementById('siegehud').textContent.includes('亂世') }; h.cycle = 0; return r; });
+ok(cy.lv1 === cy.lv0 + 12 && cy.muts.length === 2 && cy.hud, 'cycle 3: +12 levels, 2 mutators shown ' + JSON.stringify(cy));
 // 攻下：士氣列消失
 await ev(() => { Sango.Conq.capture(Sango.G.L.city); }); await wait(500);
 ok(await ev(() => document.getElementById('siegehud').hidden), 'captured: morale hud hidden');

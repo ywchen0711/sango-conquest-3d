@@ -501,3 +501,4 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 .c3lbl .c3.mine { color: #ffe090; cursor: pointer; font-weight: bold; }
 .c3lbl .c3.can { color: #ffb0a0; }
 .c3lbl .c3.here { box-shadow: 0 0 6px #ffe080; }
+#siegehud .mut { color: #e8906a; }

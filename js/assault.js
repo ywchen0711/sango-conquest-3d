@@ -169,6 +169,25 @@
 
   // ---- 進城：生出帥旗、糧倉、烽火台，設定士氣 ----
   var SIEGE_OBJ = { banner: { name: '帥旗', hp: 3 }, granary: { name: '糧倉', hp: 5 }, beacon: { name: '烽火台', hp: 2.5 } };
+  // ---- 亂世輪迴（統一天下後重來）：敵城更強、每座城有亂世詞綴、賞賜更好 ----
+  A.cycle = function () { var h = G.hero; return h ? (h.cycle || 0) : 0; };
+  var MUTS = {
+    elite:  { name: '精兵', desc: '守軍生命 +40%', apply: function (L) { L.mutElite = 1; } },
+    iron:   { name: '鐵壁', desc: '城門與器械更硬', apply: function (L) { L.ents.forEach(function (e) { if (e.fort && !e.mine) { e.maxHp *= 1.6; e.hp = e.maxHp; } }); } },
+    proud:  { name: '士氣高昂', desc: '士氣下降減少 30%', apply: function (L, as) { as.moraleMul = 0.7; } },
+    twin:   { name: '雙將', desc: '太守身邊多一員猛將', apply: function (L) { var c = L.sideBossAt || L.center; var e = S.spawnMonster(L, 'ironRider', c.x + 2.5, c.y + 1, { mlvl: L.mlvl, elite: 'unique' }); if (e) { e.name = '猛將・' + (['顏良', '文醜', '華雄', '紀靈', '高順', '張郃', '龐德', '甘寧'][Math.floor(Math.random() * 8)]); e.maxHp *= 1.8; e.hp = e.maxHp; } } },
+    ambush: { name: '伏兵', desc: '進城 25 秒後兩路伏兵殺出', apply: function (L, as) { as.ambushT = 25; } },
+    oilall: { name: '火攻', desc: '城外到處是火油', apply: function (L, as) { var rnd = rng(Date.now()); var extra = paintPatches(L, rnd, new Uint8Array(L.w * L.h), M.ash, 6, 2); as.oil = (as.oil || []).concat(extra); } }
+  };
+  A.MUTS = MUTS;
+  var lvl0 = C.lvl;
+  C.lvl = function (h, id) { return lvl0.apply(this, arguments) + (h && h.cycle ? h.cycle * 6 : 0); };
+  var win0 = C.checkWin;
+  C.checkWin = function (h) {
+    var q = h.conq, all = C.mine(h).length >= Object.keys(C.CITIES).length;
+    if (all && !q.cycled) { q.cycled = 1; h.cycle = (h.cycle || 0) + 1; G.msg('亂世未了⋯⋯若重新爭霸，將進入亂世第 ' + (h.cycle + 1) + ' 輪：敵城 +' + h.cycle * 6 + ' 級、每城帶亂世詞綴、賞賜更豐厚', '#ffb080'); }
+    return win0.apply(this, arguments);
+  };
   // 軍令：每次攻城抽 2–3 條，完成越多，攻下時賞賜越好
   var ORDERS = {
     fast:     { name: '四分鐘內攻下', test: function (L, as) { return as.tk <= 240; }, live: function (L, as) { return as.tk <= 240 ? Math.floor((240 - as.tk) / 60) + ':' + ('0' + Math.floor((240 - as.tk) % 60)).slice(-2) : '逾時'; }, end: 1 },
@@ -190,9 +209,9 @@
   function reward(L, as) {
     var h = G.hero, n = 0, lines = [];
     (as.orders || []).forEach(function (o) { var O = ORDERS[o.k]; if (o.done || O.test(L, as)) { o.done = 1; n++; } lines.push((o.done ? '✔ ' : '✘ ') + O.name); });
-    var gold = Math.round(n * (120 + L.mlvl * 25)); if (gold) { h.gold += gold; }
+    var cyc = A.cycle(), gold = Math.round(n * (120 + L.mlvl * 25) * (1 + cyc * 0.5)); if (gold) { h.gold += gold; }
     var me = G.me;
-    for (var i = 0; i < n; i++) S.dropItem(L, me.x + (i - 1) * 0.8, me.y + 0.8, S.makeItem(L.mlvl, S.rollQuality(G.st.mf, 1.5 + i * 1.2), { cls: h.cls }));
+    for (var i = 0; i < n; i++) S.dropItem(L, me.x + (i - 1) * 0.8, me.y + 0.8, S.makeItem(L.mlvl, S.rollQuality(G.st.mf + cyc * 60, 1.5 + i * 1.2 + cyc * 0.4), { cls: h.cls }));
     if (n === (as.orders || []).length && n) { S.dropItem(L, me.x, me.y - 0.8, S.makeItem(L.mlvl + 2, S.rollQuality(G.st.mf + 200, 4), { cls: h.cls })); if (S.makeRune && S.rollRune) S.dropItem(L, me.x + 0.8, me.y - 0.8, S.makeRune(S.rollRune(L.mlvl))); }
     var grade = !as.orders || !as.orders.length ? '' : n === as.orders.length ? '甲上' : n >= 2 ? '甲' : n === 1 ? '乙' : '丙';
     G.msg('【戰功評定 ' + grade + '】' + lines.join('　') + (gold ? '　賞金 ' + gold : '') + (n === (as.orders || []).length && n ? '　軍令全數達成，另賜寶物！' : ''), '#ffd890');
@@ -220,6 +239,12 @@
     var gx = spots[nb] || [0, 5], g = spawnObj(L, 'granary', cx + gx[0] + 0.5, cy + gx[1] + 0.5); if (g) as.objs.push(g);
     (as.beaconAt || []).forEach(function (p) { var b = spawnObj(L, 'beacon', p.x, p.y); if (b) { b.lit = 0; b.light = 0; as.objs.push(b); as.beacons.push(b); } });
     as.orders = pickOrders(L, as); as.tk = 0;
+    var cyc = A.cycle(); as.muts = [];
+    if (cyc > 0) {
+      var mk = Object.keys(MUTS).sort(function () { return Math.random() - 0.5; }).slice(0, Math.min(3, cyc));
+      mk.forEach(function (k) { as.muts.push(k); try { MUTS[k].apply(L, as); } catch (e) { console.warn(e); } });
+      G.msg('【亂世第 ' + (cyc + 1) + ' 輪】此城詞綴：' + mk.map(function (k) { return MUTS[k].name + '（' + MUTS[k].desc + '）'; }).join('、'), '#ff9a70');
+    }
     var f = as.feats.map(function (k) { return A.TERRAIN[k].name; });
     G.msg('【攻城】守軍士氣 100：士氣越高太守越難打。拆器械、破城門、砍帥旗、燒糧倉、斬副將都能打擊士氣' + (f.length ? '。地形：' + f.join('、') : '') + (as.tunnel ? '。傳聞城外有一口通往城內的古井' : ''), '#e8c890');
     G.msg('【軍令】' + as.orders.map(function (o) { return ORDERS[o.k].name; }).join('、') + '：達成越多，攻下時賞賜越豐厚', '#f0d890');
@@ -229,6 +254,7 @@
   // ---- 士氣 ----
   function drop(L, n, why) {
     var as = L.assault; if (!as || as.morale == null || n <= 0) return;
+    n *= as.moraleMul || 1;
     var before = as.morale; as.morale = Math.max(0, as.morale - n);
     if (why) G.msg('守軍士氣 −' + Math.round(n) + '（' + why + '）　剩 ' + Math.round(as.morale), '#e0b070');
     [[60, '守軍開始動搖了！'], [30, '守軍士氣大挫，太守身邊的親兵四散！'], [0, '守軍潰不成軍！太守已無心戀戰']].forEach(function (t) { if (before > t[0] && as.morale <= t[0]) G.msg('★ ' + t[1], '#ffd070'); });
@@ -246,6 +272,7 @@
     var tw = L.ents.filter(function (e) { return e.fort === 'tower' && !e.dead && !e.mine; }).length;
     el.innerHTML = '<b>守軍士氣</b><span class="mbar"><i style="width:' + m + '%;background:' + (m > 60 ? '#b05040' : m > 30 ? '#c09040' : '#6a9a5a') + '"></i></span><em>' + m + '</em>' +
       '<small>太守受傷 ×' + A.mul(L).toFixed(2) + '　帥旗 ' + alive('banner') + '　糧倉 ' + alive('granary') + '　器械 ' + tw + (as.beacons.length ? '　烽火台 ' + alive('beacon') : '') + '</small>' +
+      (as.muts && as.muts.length ? '<small class="mut">亂世詞綴：' + as.muts.map(function (k) { return MUTS[k].name; }).join('・') + '</small>' : '') +
       (as.orders && as.orders.length ? '<small class="ord">軍令：' + as.orders.map(function (o) { var O = ORDERS[o.k], d = o.done || (!O.end && O.test(L, as)); if (d) o.done = 1; return '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✔' : '□') + O.name + (O.live ? ' ' + O.live(L, as) : '') + '</span>'; }).join('　') + '</small>' : '');
   };
 
@@ -348,6 +375,8 @@
       }
     }
     // 士氣高時，城內每隔一陣子派兵出城反擊
+    if (L.mutElite) L.ents.forEach(function (e) { if (!e.mutDone && e.kind === 'mon' && !e.dead && !e.fort && !e.siegeObj) { e.mutDone = 1; e.maxHp *= 1.4; e.hp = e.maxHp; } });
+    if (as.ambushT != null) { as.ambushT -= dt; if (as.ambushT <= 0) { as.ambushT = null; G.msg('伏兵四起！', '#ff7050'); wave(L, 2, 'champion'); } }
     as.waveT -= dt;
     if (as.waveT <= 0) { as.waveT = 55 + Math.random() * 20; if (as.morale >= 45) { G.msg('城中守軍出城反擊！', '#e09060'); wave(L, 1, as.morale > 75 ? 'champion' : null); } }
     if (Math.floor(as.tk) !== Math.floor(as.tk - dt)) A.hud();
