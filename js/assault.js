@@ -272,7 +272,7 @@
     [[60, '守軍開始動搖了！'], [30, '守軍士氣大挫，太守身邊的親兵四散！'], [0, '守軍潰不成軍！太守已無心戀戰']].forEach(function (t) { if (before > t[0] && as.morale <= t[0]) G.msg('★ ' + t[1], '#ffd070'); });
     A.hud();
   }
-  A.drop = drop;
+  A.drop = drop; A.spawnObj = function (L, k, x, y) { return spawnObj(L, k, x, y); };
   A.mul = function (L) { var as = L && L.assault; if (!as || as.morale == null) return 1; return 0.15 + 0.85 * Math.pow(1 - as.morale / 100, 1.5); };
   A.hud = function () {
     var L = G.L, as = L && L.assault, el = document.getElementById('siegehud');

@@ -12,7 +12,7 @@
   W3.set = function (v) { localStorage.setItem(KEY, v ? '3d' : '2d'); if (cvs) cvs.style.display = v ? '' : 'none'; };
   var PITCH = 52 * Math.PI / 180, SN = Math.sin(PITCH), CS = Math.cos(PITCH);
   W3.SN = SN; W3.CS = CS;
-  var R = null, scene, cam, sun, hemi, cvs = null, cur = null, figs = new Map(), objM = new Map(), itemM = new Map(), projM = [], fxM = [], areaM = [];
+  var R = null, scene, cam, sun, hemi, cvs = null, cur = null, figs = new Map(), objM = new Map(), itemM = new Map(), projM = [], fxM = [], areaM = [], teleM = [], chipsA = [], chipGeo = null, chipMat = {};
   var E = 0.5, XR = null, XM = null;
 
   function init() {
@@ -219,6 +219,8 @@
     body.rotation.set(0, 0, 0); body.position.z = 0; u.head.rotation.x = 0;
     u.arms[0].rotation.x = a0; if (u.weapon === 'bow') u.arms[1].rotation.x = a1;
     if (u.wpn) u.wpn.rotation.copy(u.wpnR);
+    if (e.rollT > 0) { var rk = 1 - e.rollT / .32; body.rotation.x = rk * Math.PI * 2; body.position.y -= .4 * Math.sin(rk * Math.PI); u.arms[0].rotation.x = u.arms[1].rotation.x = -1.3; return; }   // 翻滾
+    if (!swOn) e.atkBig = false;
     if (swOn) {
       var p = swP, kind = e.atkKind || 'melee', w = u.weapon;
       var D3 = window.Oath && Oath.D3;
@@ -331,7 +333,7 @@
       var tz = S.Relief.zAt(L, e.x, e.y); e._rz3 = e._rz3 == null || Math.abs(e._rz3 - tz) > 3 ? tz : e._rz3 + (tz - e._rz3) * .25;
       var f = rec.f, y0 = e._rz3 * E + (e.hopH || 0);
       if (e.dead) {
-        if (!rec.dying) { rec.dying = 1; rec.x0 = e.x; rec.z0 = e.y; rec.y0 = y0; var ka = rec.ang; rec.kx = -Math.sin(ka); rec.kz = -Math.cos(ka); rec.dir = (e.id || 1) % 2 ? 1 : -1; }
+        if (!rec.dying) { burst(rec, e.x, e.y); rec.dying = 1; rec.x0 = e.x; rec.z0 = e.y; rec.y0 = y0; var ka = rec.ang; rec.kx = -Math.sin(ka); rec.kz = -Math.cos(ka); rec.dir = (e.id || 1) % 2 ? 1 : -1; }
         return;
       }
       if (rec.st) { f.position.set(e.x, y0, e.y); return; }
@@ -394,6 +396,35 @@
       m.visible = true; m.position.set(a.x, zTop(L, a.x, a.y) + .08, a.y); m.scale.setScalar(a.r * (a.t < a.delay && a.warn ? Math.min(1, a.t / a.delay) : 1)); m.material.color.set(a.color); m.material.opacity = a.t < a.delay ? .22 : .3;
     });
     for (var j3 = ai; j3 < areaM.length; j3++) areaM[j3].visible = false;
+    // 名將招式的預警：紅色範圍慢慢填滿，填滿就出手
+    var ti = 0;
+    (L.teles || []).forEach(function (z) {
+      var m = teleM[ti++];
+      if (!m) { var mk = function (g) { var o = new T.Mesh(g, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })); o.rotation.x = -Math.PI / 2; o.renderOrder = 3; scene.add(o); return o; };
+        m = { c0: mk(new T.CircleGeometry(1, 40)), c1: mk(new T.CircleGeometry(1, 40)), ring: mk(new T.RingGeometry(.9, 1, 40)), r0: mk(new T.PlaneGeometry(1, 1)), r1: mk(new T.PlaneGeometry(1, 1)) }; teleM[ti - 1] = m; }
+      m.c0.visible = m.c1.visible = m.ring.visible = m.r0.visible = m.r1.visible = false;
+      var kq = Math.min(1, z.t / z.dur), col = z.col || '#d05030';
+      if (z.len) {
+        var ca = Math.cos(z.ang), sa = Math.sin(z.ang), mx = z.x + ca * z.len / 2, mz = z.y + sa * z.len / 2, yy = Math.max(zTop(L, z.x, z.y), zTop(L, mx, mz)) + .12;
+        m.r0.visible = m.r1.visible = true;
+        m.r0.position.set(mx, yy, mz); m.r0.rotation.set(-Math.PI / 2, 0, -z.ang); m.r0.scale.set(z.len, z.w, 1); m.r0.material.color.set(col); m.r0.material.opacity = .2;
+        var fl = Math.max(.01, z.len * kq); m.r1.position.set(z.x + ca * fl / 2, yy + .01, z.y + sa * fl / 2); m.r1.rotation.set(-Math.PI / 2, 0, -z.ang); m.r1.scale.set(fl, z.w, 1); m.r1.material.color.set(col); m.r1.material.opacity = .38;
+      } else {
+        var y1 = zTop(L, z.x, z.y) + .12; m.c0.visible = m.c1.visible = m.ring.visible = true;
+        m.c0.position.set(z.x, y1, z.y); m.c0.scale.setScalar(z.r); m.c0.material.color.set(col); m.c0.material.opacity = .18;
+        m.c1.position.set(z.x, y1 + .01, z.y); m.c1.scale.setScalar(Math.max(.01, z.r * kq)); m.c1.material.color.set(col); m.c1.material.opacity = .36;
+        m.ring.position.set(z.x, y1 + .02, z.y); m.ring.scale.setScalar(z.r); m.ring.material.color.set(col); m.ring.material.opacity = .75;
+      }
+    });
+    for (var j4 = ti; j4 < teleM.length; j4++) { var tm = teleM[j4]; tm.c0.visible = tm.c1.visible = tm.ring.visible = tm.r0.visible = tm.r1.visible = false; }
+    // 碎積木：彈起、落地、縮小消失
+    chipsA = chipsA.filter(function (c) {
+      var p = c.m.position; c.t += dt; c.vy -= 16 * dt; p.x += c.vx * dt; p.z += c.vz * dt; p.y += c.vy * dt;
+      var gy = zTop(L, p.x, p.z) + .05; if (p.y < gy) { p.y = gy; c.vy = Math.abs(c.vy) > 1 ? -c.vy * .35 : 0; c.vx *= .55; c.vz *= .55; c.rx *= .5; c.ry *= .5; }
+      c.m.rotation.x += c.rx * dt; c.m.rotation.y += c.ry * dt;
+      if (c.t > 1.1) c.m.scale.setScalar(Math.max(.01, 1 - (c.t - 1.1) / .5));
+      if (c.t > 1.6) { scene.remove(c.m); return false; } return true;
+    });
     R.render(scene, cam);
     // 主角被城牆、山擋住時：被擋住的部分畫成半透明的剪影
     var hr = figs.get(me);
@@ -409,7 +440,26 @@
     }
     return true;
   };
+  W3.chips = function (x, y, color, n, pow) {
+    if (!scene || !cur) return;
+    chipGeo = chipGeo || new T.BoxGeometry(.16, .1, .16);
+    var cols = Array.isArray(color) ? color : [color], z0 = zTop(cur, x, y) + .5; pow = pow || 1;
+    for (var i = 0; i < n; i++) {
+      var c = cols[i % cols.length] || '#c8b890', m = new T.Mesh(chipGeo, chipMat[c] || (chipMat[c] = B.mat(c))), a = Math.random() * Math.PI * 2, sp = (1.2 + Math.random() * 2.4) * pow;
+      m.position.set(x + Math.cos(a) * .2, z0 + Math.random() * .4, y + Math.sin(a) * .2); m.castShadow = true; scene.add(m);
+      chipsA.push({ m: m, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2.5 + Math.random() * 3 * pow, t: 0, rx: rnd3(), ry: rnd3() });
+    }
+    if (chipsA.length > 180) chipsA.splice(0, chipsA.length - 180).forEach(function (c) { scene.remove(c.m); });
+  };
+  function rnd3() { return (Math.random() - .5) * 20; }
+  // 倒下時：從人偶身上取幾個顏色，噴出碎積木
+  function burst(rec, x, y) {
+    if (rec.st) return;
+    var cols = []; rec.f.traverse(function (o) { if (o.isMesh && o.material && o.material.color && cols.length < 4) { var hx = '#' + o.material.color.getHexString(); if (cols.indexOf(hx) < 0) cols.push(hx); } });
+    W3.chips(x, y, cols.length ? cols : ['#a09080'], rec.animal ? 8 : 10, (rec.s0 || .36) / .36 > 1.3 ? 1.4 : 1);
+  }
   function setLevel(L) {
+    chipsA.forEach(function (c) { scene.remove(c.m); }); chipsA = [];
     if (cur && cur._w3) scene.remove(cur._w3);
     figs.forEach(function (r) { scene.remove(r.f); }); figs.clear();
     objM.forEach(function (r) { if (r.m) scene.remove(r.m); }); objM.clear();

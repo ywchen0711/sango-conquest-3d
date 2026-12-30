@@ -502,3 +502,8 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 .c3lbl .c3.can { color: #ffb0a0; }
 .c3lbl .c3.here { box-shadow: 0 0 6px #ffe080; }
 #siegehud .mut { color: #e8906a; }
+/* 天下大勢 */
+.rmb { display: inline-block; font-style: normal; font-size: 10px; line-height: 14px; min-width: 14px; text-align: center; border-radius: 3px; color: #1a1612; margin-left: 3px; padding: 0 2px; vertical-align: middle; }
+.rmlist { list-style: none; margin: 6px 0 2px; padding: 6px 8px; background: rgba(30,26,20,.6); border: 1px solid rgba(200,180,130,.25); border-radius: 4px; font-size: 12px; color: #d8ccb0; max-height: 120px; overflow-y: auto; }
+.rmlist b { display: block; color: #e8d090; margin-bottom: 3px; }
+.rmlist li { margin: 2px 0; } .rmlist .rmb { margin: 0 5px 0 0; }
