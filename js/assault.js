@@ -160,6 +160,16 @@
       }
       if (d) { var o = { kind: 'tunnel', name: '古井（密道）', x: d.x + 0.5, y: d.y + 0.5, to: { x: cx + 3.5, y: cy + 4.5 } }; L.objs.push(o); L.assault.tunnel = o; }
     }
+    // 敵城城內的街巷：四角各一座民宅，巷戰有轉角可以躲箭
+    if (enemy) {
+      var hcx = Math.floor(L.w / 2), hcy = Math.floor(L.h / 2);
+      [[-4, -2], [3, -2], [-4, 3], [3, 3]].forEach(function (o, n) {
+        var x0 = hcx + o[0], y0 = hcy + o[1], cells = [[x0, y0], [x0 + 1, y0], [x0, y0 - 1], [x0 + 1, y0 - 1]];
+        if (!cells.every(function (c) { return L.tiles[c[1] * L.w + c[0]] === 0; })) return;
+        cells.forEach(function (c) { L.tiles[c[1] * L.w + c[0]] = 3; });
+        L.props.push({ kind: 'pavilion', lm: 1, house: 1, x: x0, y: y0, w: 2, ih: 2, v: (hsh(id) >> n) & 15 });
+      });
+    }
     // 重算可走範圍：新地形之後每個城門都要走得到城中心，走不到的格子封起來
     var dd = distOpen(L);
     var okAll = Object.keys(L.gates).every(function (k) { var g = L.gates[k]; return dd[g.y * L.w + g.x] >= 0; });

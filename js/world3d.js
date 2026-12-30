@@ -122,6 +122,13 @@
   }
   function landmark(b, L, p) {
     var cx = p.x + .5, cy = p.y + .5, z = zTop(L, p.x, p.y), w = p.w || 2, ih = p.ih || 3, k = p.kind;
+    if (p.house) {   // 城內民宅（2×2 格）：夯土牆、木樑、瓦頂
+      var hx = p.x + 1, hy = p.y, wc = ['#a89878', '#9a8a6c', '#b0a084'][p.v % 3], rc = ['#4a4e54', '#5a4038', '#3e4a52'][(p.v >> 2) % 3];
+      b.add('box', wc, hx, z, hy, 1.8, 1.3, 1.7); b.add('box', '#5a4030', hx, z + 1.3, hy, 1.9, .12, 1.8);
+      b.add('box', '#3a2a1e', hx, z, hy + .86, .45, .8, .04); b.add('box', '#2a2420', hx - .55, z + .55, hy + .86, .3, .3, .04); b.add('box', '#2a2420', hx + .55, z + .55, hy + .86, .3, .3, .04);
+      b.add('prism', rc, hx, z + 1.42, hy, 2.2, .75, 2.1);
+      return;
+    }
     if (k === 'pagoda') {   // 太守府：五層塔樓
       b.add('box', '#9a9488', cx, z, cy - .5, w + .6, .5, 2.2);
       for (var f = 0; f < 4; f++) {
