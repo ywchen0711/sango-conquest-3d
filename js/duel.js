@@ -1202,7 +1202,7 @@
         if (u.atkT <= 0) {
           u.atkT = u.aCd;
           var ranged = u.range > 2, amt = (u.g.type === 'str' ? u.g.int * .54 : u.g.str) * 1.25 * u.md.atk * buf(u, 'atk') * (ranged ? u.md.ranged : 1) * facMod(u.side, 'atk') * trAtk(u);
-          u.atkT0 = Q.t; u.atkBig = 0; if (ranged) Q.fx.push({ k: u.g.type === 'str' ? 'orb' : 'shot', x: u.x, y: u.y, x2: t.x, y2: t.y, t: 0, life: .22 });
+          u.atkT0 = Q.t; u.atkBig = 0; if (ranged) Q.fx.push({ k: u.g.type === 'str' ? 'orb' : 'shot', x: u.x, y: u.y, x2: t.x, y2: t.y, t: 0, life: .3 });
           else u.lunge = .16;
           var crit = Math.random() < u.g.agi / 900 + (u.tr.crit ? .12 : 0); if (crit) u.atkBig = 1;
           var dn = hit(u, t, amt * (crit ? (u.tr.crit ? 2 : 1.7) : 1), { int: u.g.type === 'str', big: crit, knock: crit ? .35 : .15, normal: 1 });
@@ -1279,7 +1279,7 @@
     if (Q.shake > .2) g.translate(rnd(-1, 1) * Q.shake, rnd(-1, 1) * Q.shake * .7);
     if (R3) { g.clearRect(-20, -20, W + 40, Hh + 40); camT(); } else g.drawImage(field, 0, 0);
     if (Q.dim > 0) { g.fillStyle = 'rgba(12,10,8,' + Math.min(.45, Q.dim) + ')'; g.fillRect(-20, -20, W + 40, Hh + 40); Q.dim -= dt * .9; }
-    layer(function () { drawVfx(dt, true); }, .6);
+    layer(function () { drawVfx(dt, true); }, R3on ? .42 : .6);
     var us = Q.units.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0) || a.y - b.y; });
     var fq = (Q.facs || []).slice().sort(function (a, b) { return a.y - b.y; }), fi = 0;
     (Q.facs || []).forEach(function (f) { if (f.k === 'trap') drawFac(f); });
@@ -1318,7 +1318,7 @@
       }
     }
     facsTo(1e9);
-    layer(function () { drawVfx(dt, false); drawParts(dt); }, .65);
+    layer(function () { drawVfx(dt, false); drawParts(dt); }, R3on ? .5 : .65);
     // 特效
     Q.fx = Q.fx.filter(function (f) {
       f.t += dt; var k = f.t / f.life; if (k >= 1) return false;
@@ -1326,6 +1326,7 @@
       if (f.k === 'ring') { g.strokeStyle = f.col; g.globalAlpha = 1 - k; g.lineWidth = 4; g.beginPath(); g.ellipse(px(f.x), px(f.y), px(f.r) * (.4 + k * .6), px(f.r) * (.4 + k * .6) * .45, 0, 0, Math.PI * 2); g.stroke(); }
       else if (f.k === 'slash') { g.strokeStyle = '#d0c4a0'; g.globalAlpha = 1 - k; g.lineWidth = 4; g.beginPath(); g.arc(px(f.x), px(f.y) - 22, 22, -1.2 + k, .6 + k); g.stroke(); }
       else if (f.k === 'line' || f.k === 'trail') { g.strokeStyle = f.k === 'trail' ? 'rgba(180,170,140,.6)' : '#c8bc98'; g.globalAlpha = 1 - k; g.lineWidth = f.k === 'trail' ? 10 : 5; g.beginPath(); g.moveTo(px(f.x), px(f.y) - 18); g.lineTo(px(f.x2), px(f.y2) - 18); g.stroke(); }
+      else if ((f.k === 'shot' || f.k === 'orb') && R3on) { /* 積木版：箭與光球由 3D 畫 */ }
       else if (f.k === 'shot' || f.k === 'orb') { var cx = f.x + (f.x2 - f.x) * k, cy = f.y + (f.y2 - f.y) * k; g.fillStyle = f.k === 'orb' ? '#a8a0c0' : '#6a5a40'; g.fillRect(px(cx) - (f.k === 'orb' ? 4 : 6), px(cy) - 22, f.k === 'orb' ? 8 : 12, f.k === 'orb' ? 8 : 2); }
       else if (f.k === 'fireball') { for (var i = 0; i < 18; i++) { var a = i / 18 * Math.PI * 2 + k * 2, rr = px(f.r) * (.3 + .7 * ((i * 37) % 10) / 10); g.fillStyle = ['#b85a2a', '#c87a3a', '#a04a24'][i % 3]; g.globalAlpha = 1 - k; g.fillRect(px(f.x) + Math.cos(a) * rr, px(f.y) + Math.sin(a) * rr * .45 - 10 - k * 30, 7, 9); } }
       else if (f.k === 'arrows') { g.fillStyle = '#5a4a34'; for (var i2 = 0; i2 < 16; i2++) { var ax = px(f.x) + Math.cos(i2 * 2.4) * px(f.r) * ((i2 * 13) % 10) / 10, ay = px(f.y) + Math.sin(i2 * 2.4) * px(f.r) * .45 * ((i2 * 7) % 10) / 10; g.fillRect(ax, ay - 80 * (1 - k) - 10, 2, 12); } }

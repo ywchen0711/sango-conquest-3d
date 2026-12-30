@@ -191,7 +191,7 @@
   // ─── 單位 ───
   function entFig(e) {
     var me = G.me;
-    if (e === me) return { f: B.cachedFigure(L3.heroLook(G.hero)), h: 1 };
+    if (e === me) return { f: B.cachedFigure(L3.dollLook ? L3.dollLook(G.hero) : L3.heroLook(G.hero)), h: 1, sig: S.dollSig ? S.dollSig(G.hero) : '' };
     if (e.kind === 'trap') { var tb = B.Builder(); tb.add('box', '#303038', 0, 0, 0, .5, .3, .5); tb.add('box', S.ELEM_COLOR[e.sk && e.sk.shot ? e.sk.shot.elem : 'fire'] || '#a04030', 0, .3, 0, .3, .1, .3, 0, { glow: .8 }); return { f: tb.build(), st: 1 }; }
     if (e.fort) { var D = S.Fort && S.Fort.SPEC ? null : null; var ft = e.fort === 'gate' ? 'gate' : e.sprite === 'fcata' ? 'cata' : 'tower'; var fd = (S.FORT_TYPES || {})[e.ftype] || {}; return { f: L3.fort(ft, { mine: e.mine, roof: fd.roof, ball: fd.ball }), st: 1, fortScale: 1 }; }
     var sp = e.sprite || 'spear';
@@ -218,7 +218,14 @@
     if (u.wpn) u.wpn.rotation.copy(u.wpnR);
     if (e.atkAnim > 0) {
       var p = e.atkMax ? 1 - e.atkAnim / e.atkMax : 0, kind = e.atkKind || 'melee', w = u.weapon;
-      if (kind === 'melee') {
+      var D3 = window.Oath && Oath.D3;
+      if ((kind === 'melee' || kind === 'ranged') && D3 && D3.swing) { // 和名將對決同一套兵器揮擊動作
+        var sk = { mace: 'axe', wand: 'staff', crossbow: 'bow' }[w] || w || 'sword', o = D3.swing(sk, Math.min(.999, p), !!e.atkBig), mt = u.mount ? .6 : 1;
+        if (o.a0 != null) u.arms[0].rotation.x = o.a0; if (o.a1 != null) u.arms[1].rotation.x = o.a1;
+        if (u.wpn && o.w) u.wpn.rotation.set(o.w[0], o.w[1], o.w[2]);
+        body.rotation.x = o.lean * mt; body.rotation.y = o.twist; body.position.z = (o.step || 0) * mt * .8; body.position.y += (o.by || 0) - (o.crouch || 0) * .5; u.head.rotation.x = o.head || 0;
+        if (u.legs[0] && !u.mount && o.step) { u.legs[0].rotation.x = -.8 * o.step; u.legs[1].rotation.x = .5 * o.step; }
+      } else if (kind === 'melee') {
         var wind = p < .35 ? p / .35 : 1, hit = p < .35 ? 0 : Math.min(1, (p - .35) / .3);
         if (w === 'spear' || w === 'lance' || w === 'dagger') { u.arms[0].rotation.x = a0 - .5 * wind + 1.4 * hit; body.position.z = -.3 * wind + .7 * hit; if (u.wpn) u.wpn.rotation.x = u.wpnR.x + 1.0 * hit; }
         else { u.arms[0].rotation.x = a0 - 2.6 * wind + 3.0 * hit; u.arms[0].rotation.z = -.3 * hit; body.rotation.y = .5 * wind - .9 * hit; body.rotation.x = .25 * hit; body.position.z = .5 * hit; }
@@ -303,8 +310,10 @@
       if (e.mAlpha === 0) return;
       seenE.add(e);
       var rec = figs.get(e);
+      // 紙娃娃：主角換了裝備就重新拼一個積木小人
+      if (rec && e === G.me && !rec.dying && S.dollSig && rec.sig !== S.dollSig(G.hero)) { scene.remove(rec.f); figs.delete(e); rec = null; }
       if (!rec) {
-        var F = entFig(e); rec = { f: F.f, animal: F.animal, st: F.st, ang: e.facing < 0 ? -Math.PI / 2 : Math.PI / 2, lx: e.x, ly: e.y };
+        var F = entFig(e); rec = { f: F.f, animal: F.animal, st: F.st, sig: F.sig, ang: e.facing < 0 ? -Math.PI / 2 : Math.PI / 2, lx: e.x, ly: e.y };
         var sc = (e.scale || 1) * (F.st ? .55 : FS) * (e.fort === 'gate' ? 1.6 : 1); rec.s0 = sc; rec.f.scale.setScalar(sc);
         scene.add(rec.f); figs.set(e, rec);
       }
@@ -377,7 +386,13 @@
     R.render(scene, cam);
     // 主角被城牆、山擋住時：被擋住的部分畫成半透明的剪影
     var hr = figs.get(me);
-    if (hr && !hr.dying) {
+    // 牆後輪廓：只有在主角和鏡頭之間真的有牆或高地擋住時才畫（不然會連主角自己的背面一起畫出來，整個人發白）
+    function blocked() {
+      var y0 = (me._rz3 || 0) * E;
+      for (var d = .6; d < 16; d += .35) { var ty = me.y + CS * d, hy = y0 + .9 + SN * d; for (var ox = -.3; ox <= .3; ox += .3) if (zTop(cur, me.x + ox, ty) > hy) return true; }
+      return false;
+    }
+    if (hr && !hr.dying && cur && blocked()) {
       if (!XR) { XR = new T.Scene(); XM = new T.MeshBasicMaterial({ color: '#d8c8a0', transparent: true, opacity: .45, depthWrite: false, depthFunc: T.GreaterDepth }); XR.overrideMaterial = XM; }
       var par = hr.f.parent; XR.add(hr.f); R.autoClear = false; R.render(XR, cam); R.autoClear = true; par.add(hr.f);
     }

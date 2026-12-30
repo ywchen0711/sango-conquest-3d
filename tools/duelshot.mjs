@@ -22,11 +22,18 @@ await page.click('[data-a=start]'); await wait(300);
 for (let i = 0; i < 40 && await ev(() => Sango.Duel.Q.phase === 'draft'); i++) { if (await ev(() => Sango.Duel.Q.order[Sango.Duel.Q.turn] === 0)) await page.click('.dcard.can'); await wait(120); }
 await page.click('[data-a=fight]'); await wait(600);
 await shot('d-start');
-// 凍結時間，把五位我軍擺成不同招式動作的中段
+// 一般攻擊：凍結時間，先擺蓄力、再擺剛砍中（有刀光）
+await ev(() => { Sango.Duel.Q.speed = 0; Oath.D3.user.zoom = 1.8; }); await wait(700);
+for (const [n, st] of [['wind', { atkT: .1 }], ['hit', { atkT0: .05 }], ['follow', { atkT0: .16 }]]) {
+  await ev(st => { const Q = Sango.Duel.Q; Q.units.forEach(u => { u.castT0 = null; u.hitT = null; u.atkBig = 0; if (st.atkT != null) { u.atkT = st.atkT; u.atkT0 = null; } else { u.atkT = 9; u.atkT0 = Q.t - st.atkT0; } }); }, st);
+  await wait(n === 'wind' ? 500 : 200); await shot('atk-' + n);
+}
+await ev(() => { Oath.D3.user.zoom = 1; Sango.Duel.Q.units.forEach(u => { u.atkT0 = null; }); });
 const kinds = (process.argv[3] || 'strike,sweep,pierce,berserk,volley').split(',');
 await ev(ks => { const Q = Sango.Duel.Q; Q.speed = 0; Q.units.filter(u => u.hp > 0).forEach((u, i) => { u.castKind = ks[i % ks.length]; u.castT0 = Q.t - ({ strike: .22, sweep: .45, pierce: .3, berserk: .5, volley: .5, rally: .4, thunder: .4, heal: .5, charge: .2, guard: .3, roar: .35, snipe: .6, fire: .35, wind: .5, taunt: .45, slowall: .4, selfheal: .3 }[ks[i % ks.length]] || .4); u.atkT0 = null; u.hitT = null; }); }, kinds);
 await wait(1500); await shot('d-poses');
 await ev(() => { Sango.Duel.Q.speed = 1; }); await wait(4000); await shot('d-mid');
 await ev(() => { Oath.D3.user.yaw = .75; Oath.D3.user.dp = .25; }); await wait(1200); await shot('d-rot');
+console.log(Object.entries(await ev(() => { const o = {}; Sango.Duel.Q.units.forEach(u => { o[u.g.name] = (Sango.L3.lookOf(u.g) || {}).weapon + (Sango.L3.lookOf(u.g).mount ? '/馬' : ''); }); return o; })).join(' '));
 console.log(errs.length ? 'ERR ' + errs.slice(0, 4).join(' | ') : 'no errors');
 await b.close();

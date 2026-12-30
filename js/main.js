@@ -811,6 +811,9 @@
   var dollURLCache = {};
   function dollURL(h) {
     var sig = S.dollSig(h);
+    // 積木版：裝備欄旁邊的紙娃娃畫成 3D 積木小人
+    var B3 = window.Oath && window.Oath.B3, W3 = S.W3;
+    if (S.L3 && S.L3.dollLook && B3 && B3.canSnap && B3.canSnap() && (!W3 || W3.on())) { var k3 = '3d|' + sig; if (dollURLCache[k3]) return dollURLCache[k3]; var sn = B3.snap(S.L3.dollLook(h), { w: 240, h: 240, mode: 'body', angle: .5 }); if (sn) return (dollURLCache[k3] = sn.toDataURL()); }
     if (dollURLCache[sig]) return dollURLCache[sig];
     var src = S.dollImg(h, 0, null), c = document.createElement('canvas'); c.width = 120; c.height = 120;
     var g = c.getContext('2d'); g.imageSmoothingEnabled = false;

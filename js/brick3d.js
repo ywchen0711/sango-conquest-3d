@@ -144,6 +144,16 @@
     } else if (w === 'tome') {
       g.add(box(.45, .55, .14, mat(L.cover || '#5a3a4a'), 0, .1, .1)); g.add(box(.4, .5, .1, mat('#e0d8c0'), .03, .1, .1)); g.add(box(.08, .08, .02, gd, 0, .15, .18));
       if (L.orb) g.add(sph(.13, mat(L.orb, { emissive: new T.Color(L.orb), emissiveIntensity: .4 }), 0, .7, .1));
+    } else if (w === 'mace') { // 錘：木柄＋帶刺的鐵錘頭
+      g.add(cyl(.05, .05, 1.3, wd, 0, .35, 0, 8)); g.add(sph(.24, st, 0, 1.05, 0)); g.add(cyl(.27, .27, .08, gd, 0, 1.05, 0, 12));
+      for (var mi = 0; mi < 6; mi++) { var ma = mi / 6 * 6.283, sp2 = cone(.05, .16, st, Math.cos(ma) * .26, 1.05, Math.sin(ma) * .26, 5); sp2.rotation.set(Math.sin(ma) * 1.57, 0, -Math.cos(ma) * 1.57); g.add(sp2); }
+      g.add(cone(.05, .18, st, 0, 1.33, 0, 5));
+    } else if (w === 'wand') { // 短杖：短柄、頂上寶石
+      g.add(cyl(.035, .045, .9, wd, 0, .25, 0, 8)); g.add(mesh(new T.TorusGeometry(.1, .025, 6, 12), gd, 0, .72, 0));
+      g.add(sph(.11, mat(L.gem || '#7aa0b0', { emissive: new T.Color(L.gem || '#7aa0b0'), emissiveIntensity: .45 }), 0, .8, 0));
+    } else if (w === 'crossbow') { // 弩：前伸的弩身＋橫向弩臂＋弦
+      g.add(box(.1, .12, 1.1, wd, 0, .05, .35)); g.add(box(1.0, .06, .08, wd, 0, .1, .75)); g.add(box(.9, .01, .01, mat('#d8d0b8'), 0, .1, .6));
+      g.add(box(.06, .3, .08, wd, 0, -.1, .05)); g.add(box(.04, .04, .5, st, 0, .14, .55));
     } else if (w === 'claw') { for (var cI = -1; cI <= 1; cI++) { var cl = cone(.035, .25, mat('#e0d8c8'), cI * .07, .2, .1, 6); cl.rotation.x = .4; g.add(cl); } }
     else if (w === 'stone') { g.add(mesh(new T.DodecahedronGeometry(.2), mat(L.gem || '#8a6a4a', { emissive: new T.Color(L.gem || '#8a6a4a'), emissiveIntensity: .2 }), 0, .25, 0)); }
     return g;
@@ -248,7 +258,8 @@
     var wpn = weaponGroup(L); wpn.position.set(-.86, -.98, .2); arms[0].add(wpn);
     if (L.weapon === 'lance' || L.weapon === 'spear' || L.weapon === 'staff' || L.weapon === 'branch') { wpn.position.set(-.14, -.98, .2); wpn.rotation.x = .25; arms[0].rotation.x = -.6; wpn.position.x = -.14; }
     else if (L.weapon === 'bow') { arms[1].rotation.x = -1.3; wpn.position.set(.14, -.98, .2); arms[1].add(wpn); }
-    else if (L.weapon === 'tome' || L.weapon === 'stone' || L.weapon === 'claw') { arms[0].rotation.x = -.9; wpn.position.set(-.14, -.98, .2); }
+    else if (L.weapon === 'crossbow') { arms[0].rotation.x = -.9; wpn.position.set(-.14, -.98, .1); wpn.rotation.x = -.65; }
+    else if (L.weapon === 'tome' || L.weapon === 'stone' || L.weapon === 'claw' || L.weapon === 'wand') { arms[0].rotation.x = -.9; wpn.position.set(-.14, -.98, .2); }
     else { wpn.position.set(-.14, -.98, .2); wpn.rotation.x = Math.PI / 2 - .3; arms[0].rotation.x = -.5; }
     if (L.shield) { var shd = new T.Group(); shd.position.set(.25, -.6, .3); var sb = box(.08, .9, .7, mat(L.shield), 0, 0, 0); shd.add(sb); shd.add(box(.1, .3, .3, metal(L.gold || '#b8963a'), .02, 0, 0)); shd.rotation.y = Math.PI / 2; shd.position.set(.32, -.55, .15); arms[1].add(shd); }
     // 頭

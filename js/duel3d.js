@@ -321,7 +321,7 @@
     cvs.style.display = '';
     if ((opt.FW || 32) !== FWd || (opt.FH || 18) !== FHd) { setDims(opt.FW, opt.FH); key = ''; }
     var k = opt.terr + '|' + !!opt.night;
-    if (k !== key || !scene) { key = k; buildField(opt.terr, opt.night, opt.TERR); facMeshes = new Map(); }
+    if (k !== key || !scene) { key = k; buildField(opt.terr, opt.night, opt.TERR); facMeshes = new Map(); shotMeshes = new Map(); }
     syncFacs(Q, opt.t || 0);
     if (!figs.size) D.resetView();
     autoCam(Q, Math.min(.05, opt.rdt || .016)); effView(); bind(opt.ref);
@@ -352,6 +352,7 @@
       }
     });
     figs.forEach(function (f, u) { if (!seen.has(u)) { scene.remove(f.obj); scene.remove(f.ring); figs.delete(u); } });
+    syncShots(Q);
     if (fireTick) fireTick(t); if (smokeTick) smokeTick(t); millMesh.forEach(function (g) { g.rotation.z = -t * .8; });
     var sh = opt.shake || 0, sx = sh > .2 ? (Math.random() - .5) * sh / 15 : 0, sy = sh > .2 ? (Math.random() - .5) * sh / 20 : 0;
     // 視窗：畫面座標 x 對到 field x，畫面往下對到 field y
@@ -367,12 +368,13 @@
   function ease(x) { return x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); }
   function bump(x) { return x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI); }
   function seg(x, a, b) { return ease((x - a) / (b - a)); }
+  var XH = { greatsword: .5, sword: .5, axe: .58, lance: .45, spear: .45, rapier: .45, dagger: .45, claw: .3, bow: .64, staff: .55, tome: .55, stone: .55, branch: .55 };
   var ATKLEN = { greatsword: .5, axe: .46, lance: .4, spear: .36, sword: .34, rapier: .26, dagger: .26, claw: .3, bow: .5, staff: .45, tome: .45, stone: .45, branch: .45 };
   // 武器的揮擊：回傳右手、左手、武器、身體的角度與位移
   function swing(kind, x, big) {
-    var o = { a0: null, a1: null, w: null, bx: 0, by: 0, bz: 0, lean: 0, twist: 0, step: 0, crouch: 0 }, k = big ? 1.25 : 1;
+    var o = { a0: null, a1: null, w: null, bx: 0, by: 0, bz: 0, lean: 0, twist: 0, step: 0, crouch: 0, head: 0 }, k = big ? 1.25 : 1;
     if (kind === 'sword' || kind === 'greatsword') { // 舉到肩後 → 斜劈下去 → 收回
-      var up = seg(x, 0, .38), dn = seg(x, .38, .55), back = seg(x, .7, 1);
+      var up = seg(x, 0, .4), dn = seg(x, .4, .52), back = seg(x, .72, 1);
       o.a0 = -.5 - 2.4 * up * k + (2.4 * k + 1.0) * dn - (-.5 + 1.0) * 0 + (.0 - .5) * 0; o.a0 = o.a0 * (1 - back) + -.5 * back;
       o.twist = (-.45 * up + .8 * dn) * (1 - back); o.lean = (-.12 * up + .32 * dn) * (1 - back) * k; o.step = (.25 * dn) * (1 - back) * k; o.crouch = .12 * dn * (1 - back);
       o.a1 = -.25 - .6 * up * (1 - dn);
@@ -380,16 +382,16 @@
       var n = kind === 'dagger' ? 2 : 1, ph = (x * n) % 1, th = seg(ph, .3, .5) * (1 - seg(ph, .65, 1));
       o.a0 = -.6 - .9 * th; o.w = [Math.PI / 2 - .3 + 1.1 * th, 0, 0]; o.step = .35 * th * k; o.lean = .25 * th; o.a1 = -.25 + .5 * th;
     } else if (kind === 'lance' || kind === 'spear') { // 往後拉 → 往前刺
-      var pull = seg(x, 0, .35), thr = seg(x, .35, .52), rec = seg(x, .65, 1), tw = (1 - rec);
+      var pull = seg(x, 0, .36), thr = seg(x, .36, .47), rec = seg(x, .65, 1), tw = (1 - rec);
       o.w = [.25 + (Math.PI / 2 - .25) * Math.min(1, pull * 2) * tw, 0, 0]; o.a0 = (-.6 - .4 * pull + -.8 * thr) * tw + -.6 * rec;
       o.step = (-.15 * pull + .55 * thr) * tw * k; o.lean = (-.1 * pull + .35 * thr) * tw; o.twist = (-.3 * pull + .35 * thr) * tw; o.crouch = .15 * thr * tw;
     } else if (kind === 'axe') { // 雙手高舉 → 重劈
-      var up2 = seg(x, 0, .45), dn2 = seg(x, .45, .6), bk = seg(x, .72, 1);
+      var up2 = seg(x, 0, .46), dn2 = seg(x, .46, .6), bk = seg(x, .74, 1);
       o.a0 = (-.5 - 2.7 * up2 + 3.3 * dn2) * (1 - bk) + -.5 * bk; o.a1 = (-.25 - 2.5 * up2 + 2.9 * dn2) * (1 - bk) + -.25 * bk;
       o.lean = (-.2 * up2 + .5 * dn2) * (1 - bk) * k; o.crouch = .25 * dn2 * (1 - bk); o.step = .2 * dn2 * (1 - bk);
     } else if (kind === 'bow') { // 舉弓 → 拉弦 → 放箭
-      var raise = seg(x, 0, .25), draw = seg(x, .2, .6), rel = seg(x, .62, .7), down = seg(x, .8, 1);
-      o.a1 = -1.3 - .3 * raise * (1 - down); o.a0 = (-.3 - 1.2 * draw + .9 * rel) * (1 - down) + -.5 * down; o.twist = -.25 * draw * (1 - rel); o.lean = -.08 * rel * (1 - down);
+      var raise = seg(x, 0, .22), draw = seg(x, .18, .6), rel = seg(x, .63, .69), down = seg(x, .82, 1);
+      o.a1 = (-.3 - 1.35 * raise) * (1 - down) + -.3 * down; o.a0 = (-.3 - 1.4 * raise + .35 * draw + .55 * rel) * (1 - down) + -.5 * down; o.twist = (-.45 * draw + .3 * rel) * (1 - down); o.lean = (-.06 * draw - .12 * rel) * (1 - down); o.step = -.15 * rel * (1 - down); o.head = -.12 * draw * (1 - down);
     } else if (kind === 'claw') { // 左右爪交替
       var s1 = bump(seg(x, 0, .5)), s2 = bump(seg(x, .45, .95));
       o.a0 = -.4 - 1.6 * s1; o.a1 = -.4 - 1.6 * s2; o.twist = .4 * (s1 - s2); o.step = .3 * (s1 + s2) * k; o.lean = .2 * (s1 + s2);
@@ -513,16 +515,79 @@
     }
     return o;
   }
+  // ─── 刀光：揮下去的那一下留一道弧形光；長槍突刺留一道直線光；橫掃留一圈 ───
+  var trailMat = null;
+  function phi(a) { return Math.atan2(-Math.cos(a), -Math.sin(a)); }
+  function trail(f, d, kind, a0, since, u, ck) {
+    if (!trailMat) trailMat = new T.MeshBasicMaterial({ color: '#f4ecd0', transparent: true, opacity: .6, side: T.DoubleSide, depthWrite: false });
+    var now = performance.now() / 1000;
+    f.hist = (f.hist || []).filter(function (h) { return now - h[1] < .45; }); f.hist.push([a0, now]);
+    var arc = kind === 'sword' || kind === 'greatsword' || kind === 'axe' || kind === 'dagger' || kind === 'rapier' || kind === 'claw', pole = kind === 'lance' || kind === 'spear';
+    var sweep = ck === 'sweep' && u.castT0 != null && (Q0.t - u.castT0) > .15 && (Q0.t - u.castT0) < .65;
+    var show = since >= 0 && since < .28, op = show ? .65 * (1 - since / .28) : 0;
+    if (ck === 'strike' && u.castT0 != null) { var cs = Q0.t - u.castT0; if (cs > .2 && cs < .45) { show = true; op = .7 * (1 - (cs - .2) / .25); } }
+    // 弧形刀光
+    if (arc && show) {
+      var top = Math.min.apply(null, f.hist.map(function (h) { return h[0]; })), p0 = phi(a0), p1 = phi(top), lo = Math.min(p0, p1), span = Math.abs(p1 - p0);
+      if (span > .5) {
+        var r1 = kind === 'greatsword' || kind === 'axe' ? 2.7 : kind === 'dagger' ? 1.6 : 2.3;
+        if (!f.arc) { f.arc = new T.Mesh(new T.BufferGeometry(), trailMat.clone()); f.arc.rotation.y = -Math.PI / 2; f.arc.renderOrder = 3; d.body.add(f.arc); }
+        if (f.arcKey !== lo.toFixed(2) + span.toFixed(2)) { f.arc.geometry.dispose(); f.arc.geometry = new T.RingGeometry(r1 * .45, r1, 16, 1, lo, span); f.arcKey = lo.toFixed(2) + span.toFixed(2); }
+        f.arc.position.set(-.72, 2.6, 0); f.arc.material.opacity = op; f.arc.visible = true;
+      } else if (f.arc) f.arc.visible = false;
+    } else if (f.arc) f.arc.visible = false;
+    // 突刺直線光
+    if (pole && show) {
+      if (!f.thr) { f.thr = new T.Mesh(new T.BoxGeometry(.12, .12, 3.4), trailMat.clone()); f.thr.renderOrder = 3; d.body.add(f.thr); }
+      f.thr.position.set(-.72, 2.15, 2.4 + (1 - op / .65) * .8); f.thr.material.opacity = op; f.thr.visible = true;
+    } else if (f.thr) f.thr.visible = false;
+    // 橫掃：身邊一圈
+    if (sweep) {
+      if (!f.ring2) { f.ring2 = new T.Mesh(new T.RingGeometry(1.6, 3.0, 32), trailMat.clone()); f.ring2.rotation.x = -Math.PI / 2; f.ring2.renderOrder = 3; f.obj.add(f.ring2); }
+      var sp = (Q0.t - u.castT0 - .15) / .5; f.ring2.position.y = 2.0; f.ring2.material.opacity = .55 * Math.sin(sp * Math.PI); f.ring2.visible = true;
+    } else if (f.ring2) f.ring2.visible = false;
+  }
+  D.swing = swing; D.XH = XH;
+  var Q0 = null;
+  // ─── 箭矢、法術光球：從弓手手上沿弧線飛到目標 ───
+  var shotMeshes = new Map();
+  function arrowMesh(orb) {
+    var g = new T.Group(), B = O.B3;
+    if (orb) { var m = new T.Mesh(new T.SphereGeometry(.28, 12, 8), new T.MeshBasicMaterial({ color: '#c8c0f0' })); g.add(m); var h = new T.Mesh(new T.SphereGeometry(.5, 12, 8), new T.MeshBasicMaterial({ color: '#a898e0', transparent: true, opacity: .35, depthWrite: false })); g.add(h); return g; }
+    var sh = B.cyl(.035, .035, 1.3, B.mat('#8a6a44'), 0, 0, 0, 6); sh.rotation.x = Math.PI / 2; g.add(sh);
+    var hd = B.cone ? null : null; var tip = new T.Mesh(new T.ConeGeometry(.09, .25, 6), B.mat('#9a9ea4')); tip.rotation.x = Math.PI / 2; tip.position.z = .75; g.add(tip);
+    [-1, 1].forEach(function (s2) { var fl = B.box(.02, .14, .26, B.mat('#e4dcc8'), s2 * .05, 0, -.55); g.add(fl); });
+    return g;
+  }
+  function syncShots(Q) {
+    var seen = new Set();
+    (Q.fx || []).forEach(function (f) {
+      if (f.k !== 'shot' && f.k !== 'orb') return;
+      seen.add(f);
+      var m = shotMeshes.get(f); if (!m) { m = arrowMesh(f.k === 'orb'); scene.add(m); shotMeshes.set(f, m); }
+      var k = Math.min(1, f.t / f.life), a = W(f.x, f.y), b = W(f.x2, f.y2), h0 = 2.4 * FS, h1 = 2.0 * FS, arcH = f.k === 'orb' ? .3 : Math.min(1.6, a.distanceTo(b) * .12);
+      var y = h0 + (h1 - h0) * k + Math.sin(Math.PI * k) * arcH, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
+      var k2 = Math.min(1, k + .05), y2 = h0 + (h1 - h0) * k2 + Math.sin(Math.PI * k2) * arcH;
+      m.position.set(x, y, z); m.lookAt(a.x + (b.x - a.x) * k2, y2, a.z + (b.z - a.z) * k2);
+      if (f.k === 'orb') m.scale.setScalar(1 + .2 * Math.sin(k * 20));
+    });
+    shotMeshes.forEach(function (m, f) { if (!seen.has(f)) { scene.remove(m); shotMeshes.delete(f); } });
+  }
   function combatPose(f, u, Q) {
+    Q0 = Q;
     var d = f.obj.userData, body = d.body, kind = d.weapon, t = Q.t;
     var a0 = d.arm0, a1 = body.parent ? d.arms[1].rotation.x : 0, wr = d.wpnR, lean = 0, twist = 0, step = 0, crouch = 0, side = 0, by = 0, head = 0;
     // 待戰：沒在走的時候武器舉在前面、身體微微起伏
     var idle = 1 - f.walk;
     a0 = a0 * (1 - idle * .4) + -.7 * idle * .4; crouch += .04 * idle * (1 + Math.sin(t * 5 + d.t));
     // 攻擊
-    var at = u.atkT0 != null ? (t - u.atkT0) / (ATKLEN[kind] || .34) / (u.atkBig ? 1.15 : 1) : 9;
+    // 一般攻擊分兩段：出手前用 atkT（離下一擊還有幾秒）蓄力，atkT0（命中那一刻）之後是揮下去與收招；
+    // 所以劍砍到、箭放出去的瞬間剛好就是傷害數字跳出來的時候
+    var len = (ATKLEN[kind] || .34) * 1.45 * (u.atkBig ? 1.15 : 1), xh = XH[kind] || .5, since = u.atkT0 != null ? t - u.atkT0 : 9, at = 9;
+    if (since >= 0 && since < len * (1 - xh)) at = xh + since / len;
+    else if (u.atkT != null && u.atkT < len * xh && u.atkT >= 0 && f.walk < .45 && Q.phase === 'battle') at = xh * (1 - u.atkT / (len * xh));
     var wset = null;
-    if (at >= 0 && at < 1) { var o = swing(kind, at, u.atkBig); if (o.a0 != null) a0 = o.a0; if (o.a1 != null) a1 = o.a1; wset = o.w; lean += o.lean; twist += o.twist; step += o.step; crouch += o.crouch; by += o.by; }
+    if (at >= 0 && at < 1) { var o = swing(kind, at, u.atkBig); if (o.a0 != null) a0 = o.a0; if (o.a1 != null) a1 = o.a1; wset = o.w; lean += o.lean; twist += o.twist; step += o.step; crouch += o.crouch; by += o.by; head += o.head || 0; }
     // 放招：舉起武器蓄力
     var mounted0 = !!d.mount, ck = u.castKind, ct = u.castT0 != null ? (t - u.castT0) / (CASTLEN[ck] || .6) : 9, crear = 0;
     if (ct >= 0 && ct < 1) { // 招式動作蓋過普通揮擊
@@ -545,6 +610,7 @@
     // 套用（人偶面向 +Z：往前 = +Z，往後仰 = rotation.x 負）
     var mounted = !!d.mount;
     d.arms[0].rotation.x = a0; d.arms[1].rotation.x = a1;
+    trail(f, d, kind, a0, since, u, ck);
     if (d.wpn) { if (wset) d.wpn.rotation.set(wset[0], wset[1], wset[2]); else d.wpn.rotation.copy(wr); }
     var baseY = mounted ? d.mount.seatY - 1.15 : 0;
     body.rotation.x = lean * (mounted ? .6 : 1); body.rotation.y = twist; body.rotation.z = 0;

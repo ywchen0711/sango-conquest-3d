@@ -76,6 +76,48 @@
     if (cls === 'beastmaster') { L.weapon = 'axe'; L.cape = '#6a5a3a'; L.hairStyle = 'messy'; }
     return L;
   };
+  // ─── 紙娃娃：主角的積木外觀跟著身上的裝備變（和 2D 紙娃娃 doll.js 同一套規則）───
+  // 武器：種類決定模型，階級決定金屬／木頭／金飾顏色；盔甲：皮甲→鐵甲→精鋼→金甲（穿甲就有披風）；
+  // 頭盔：皮盔→鐵盔紅纓→鳳翅盔→紫金冠，沒戴頭盔綁頭巾；手套、靴子換顏色；副手有盾就拿盾
+  var D_METAL = ['#a0a4ac', '#c0c6d0', '#a8c0dc', '#c8bc98'], D_WOOD = ['#a86a32', '#9a5e2c', '#8a6a48', '#a8502e'], D_GEM = ['#6a7a8a', '#5a8ad8', '#8a5ad0', '#d05a4a'];
+  var D_ARMOR = [['#8a5a30', '#5a3a1c'], ['#9aa0ac', '#5e6470'], ['#a8b0bc', '#6a7080'], ['#c8a040', '#7a5c20']];
+  var D_HELM = ['#7a5a38', '#8a909c', '#9aa2ae', '#c09a48'], D_GLOVE = ['#c8a878', '#7a5430', '#7a808c', '#b08a38'], D_BOOT = ['#8a6a44', '#4a2e18', '#5e6470', '#8a6a2a'];
+  var D_SHIELD = [['#8a5a30', '#5a3a1c'], ['#8a909c', '#545a66'], ['#c87830', '#6a3a14'], ['#3a5a4a', '#d8b040']];
+  var D_WKIND = { sword: 'sword', axe: 'axe', mace: 'mace', spear: 'spear', staff: 'staff', wand: 'wand', claw: 'claw', bow: 'bow', crossbow: 'crossbow' };
+  function dTier(it) { return it ? Math.min(3, S.itemTier ? S.itemTier(it) : (it.tier || 0)) : -1; }
+  function dLook(it) { return it && it.lg && it.lg.look || null; }
+  L3.dollLook = function (h) {
+    var L = L3.heroLook(h), e = h.equip || {}, robe = L.armor === 'robe' || L.armor === 'dress';
+    var w = e.weapon;
+    if (w && D_WKIND[w.kind]) {
+      var wt = dTier(w), lk = dLook(w);
+      L.weapon = D_WKIND[w.kind];
+      if (w.kind === 'sword' && wt >= 3) L.weapon = 'greatsword';
+      if (w.kind === 'spear' && wt >= 2) L.weapon = 'lance';
+      L.steel = (lk && lk.metal) || D_METAL[wt]; L.wood = (lk && lk.wood) || D_WOOD[wt]; L.gold = wt >= 2 ? '#d8b040' : '#8a8478';
+      L.gem = (lk && lk.gem) || D_GEM[wt];
+      if (w.kind === 'spear') L.pennant = w.q === 'unique' ? '#d8a040' : '#a83030';
+      if (w.q === 'unique' || w.q === 'set') L.runeBlade = w.q === 'unique' ? '#d8a040' : '#6ab07a';
+    } else if (h.equip) { L.weapon = L.weapon === 'tome' ? 'tome' : null; }
+    var at = dTier(e.armor), alk = dLook(e.armor);
+    if (at >= 0) {
+      var AC = alk && alk.metal ? [alk.metal, O.shade(alk.metal, -.35)] : D_ARMOR[at];
+      if (robe) { L.sub = AC[0]; L.belt = AC[1]; if (at >= 2) L.gold = '#d8b040'; }
+      else { L.armor = at === 0 && !alk ? 'leather' : 'plate'; if (L.armor === 'plate') L.metal = AC[0]; else { L.main = AC[0]; L.sub = AC[1]; } }
+      L.cape = at >= 3 ? '#8a3a2e' : '#7a2e26';
+    }
+    var ht = dTier(e.helm), hlk = dLook(e.helm);
+    if (ht >= 0) {
+      L.hairStyle = ['helm', 'helmPlume', 'helmPlume', 'crownHelm'][ht]; L.metal = L.armor === 'plate' ? L.metal : ((hlk && hlk.metal) || D_HELM[ht]);
+      if (L.armor !== 'plate') L.metal = (hlk && hlk.metal) || D_HELM[ht];
+      L.plume = ht === 2 ? '#c8a040' : '#a8362a'; if (ht === 3) { L.gold = '#c09a48'; L.feather = '#d0b47c'; }
+      L.hood = null; L.band = null;
+    } else if (h.equip && L.hairStyle !== 'hood' && L.hairStyle !== 'bald') { if (/helm/i.test(L.hairStyle || '')) L.hairStyle = 'short'; L.band = O.shade(L.main || '#7a2e26', -.15); }
+    var gt = dTier(e.gloves); if (gt >= 0) L.glove = D_GLOVE[gt];
+    var bt = dTier(e.boots); if (bt >= 0) L.boots = D_BOOT[bt];
+    var st = dTier(e.offhand); if (st >= 0 && !L.mount) L.shield = D_SHIELD[st][0]; else if (h.equip) L.shield = null;
+    return L;
+  };
   // 名將對決／群雄戰記的武將：兵種決定裝備，勢力色當主色；女將換髮型與服裝
   var FEMALE = { sunshangxiang: 1, diaochan: 1, zhurong: 1, zhenji: 1, xinxianying: 1, guanyinping: 1, zhangxingcai: 1, daqiao: 1, xiaoqiao: 1, bulianshi: 1, caiyan: 1, huangyueying: 1, wangyi: 1, wuguotai: 1, zoushi: 1 };
   L3.FEMALE = FEMALE;
