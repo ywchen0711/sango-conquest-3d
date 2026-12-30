@@ -335,7 +335,7 @@
     var facs = Object.keys(C.FACTIONS).filter(function (f) { return f !== q.fac && Object.keys(q.own).some(function (k) { return q.own[k] === f; }); });
     var size = function (f) { return Object.keys(q.own).filter(function (k) { return q.own[k] === f; }).length; };
     var share = size(q.fac) / Object.keys(C.CITIES).length, big = share > 0.5;   // 我軍過半：其他陣營聯手針對我軍
-    var lose = big ? 0.22 + (share - 0.5) * 0.5 : 0.22;
+    var lose = big ? 0.3 + (share - 0.5) * 0.5 : 0.3;
     if (big && !q.warned) { q.warned = 1; G.msg('各路諸侯見我軍勢大，結盟共抗我軍！', '#ff9070'); }
     facs.forEach(function (f) {
       if (Math.random() > (big ? 0.75 : 0.55)) return;

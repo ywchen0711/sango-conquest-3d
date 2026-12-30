@@ -11,6 +11,8 @@
   var Sg = S.Siege = {};
   var cur = null, pending = null;
   var OCC_MAX = 20, WAVES = [0, 25, 50];
+  // 守城難度：每波人數、士兵與敵將強度、守將等級起點
+  Sg.HARD = { base: 8, cap: 20, hp: 1.25, dmg: 1.2, genHp: 1.3, genDmg: 1.15, lv: -2 };
 
   // ---- 城中設施 ----
   function spot(L, x, y, any) {
@@ -123,7 +125,7 @@
   function lvFor(real, city, name) {
     var d = S.Off && S.Off.data ? S.Off.data(name) : { w: 70, t: 70 };
     var cityLv = C.lvl(real, city) - ((S.DIFFS[real.diff || 0] || {}).mlvl || 0);
-    return Math.max(1, cityLv + Math.max(0, Math.min(4, Math.round(((d.w || 70) + (d.t || 70) - 130) / 15))) + Sg.vet(name, real));   // 至少跟城池同級，武力統率高的再往上
+    return Math.max(1, cityLv + Sg.HARD.lv + Math.max(0, Math.min(4, Math.round(((d.w || 70) + (d.t || 70) - 130) / 15))) + Sg.vet(name, real));   // 至少跟城池同級，武力統率高的再往上
   }
   function clsFor(d) {
     var t = d.type;
@@ -294,7 +296,7 @@
     if (!e) return null;
     var pw = 1 + Math.max(0, (d.w || 70) - 70) / 60, cyc = S.Assault && S.Assault.cycle ? S.Assault.cycle() : 0;
     var hpM = (role === 'main' ? 7 + L.mlvl / 10 : role === 'lord' ? 9 + L.mlvl / 8 : 4 + L.mlvl / 15) * pw * (1 + cyc * 0.3);
-    e.maxHp *= hpM; e.hp = e.maxHp; e.dmg *= (role === 'vanguard' ? 1.35 : 1.6) * pw; e.def = (e.def || 0) * 1.5 + 20;
+    e.maxHp *= hpM * Sg.HARD.genHp; e.hp = e.maxHp; e.dmg *= (role === 'vanguard' ? 1.35 : 1.6) * pw * Sg.HARD.genDmg; e.def = (e.def || 0) * 1.5 + 20;
     e.scale = role === 'vanguard' ? 1.2 : 1.32; e.speed = Math.max(e.speed || 3, 3.2);
     e.name = C.facName(cur.fac) + (role === 'main' ? '主將' : role === 'lord' ? '主公' : '先鋒') + '・' + name; e.tag = name;
     e.siege = 1; e.awake = false; e.sg = nearGate(L, e.x, e.y); e.siegeGen = role;
@@ -376,13 +378,14 @@
   function soldierType(f, kind) { var ff = S.MONSTERS['s_' + f + '_spear'] ? f : 'neutral'; return S.MONSTERS['s_' + ff + '_' + kind] ? 's_' + ff + '_' + kind : 's_' + ff + '_spear'; }
   function spawnWave() {
     var L = cur.L, h = G.hero, last = cur.wave === cur.waves.length - 1;
-    var n = Math.min(15, 6 + Math.floor(L.mlvl / 10) + cur.wave * 2) + (cur.mode === 'sortie' ? 2 : 0);
+    var n = Math.min(Sg.HARD.cap, Sg.HARD.base + Math.floor(L.mlvl / 8) + cur.wave * 3) + (cur.mode === 'sortie' ? 2 : 0);
     var gates = Object.keys(L.gates), kinds = ['spear', 'halb', 'shield', 'bow', 'xbow', 'cav', 'spear', 'bow'];
     for (var i = 0; i < n; i++) {
       var gk = i < n * 0.6 || gates.length < 2 ? cur.src : gates[Math.floor(Math.random() * gates.length)], g = L.gates[gk];
       var x = g.x + 0.5 + (Math.random() - 0.5) * 3, y = g.y + 0.5 + (Math.random() - 0.5) * 3;
       if (L.solid(x, y) || !L.walk(Math.floor(y) * L.w + Math.floor(x))) { x = g.x + 0.5; y = g.y + 0.5; }
       var e = S.spawnMonster(L, soldierType(cur.fac, kinds[Math.floor(Math.random() * kinds.length)]), x, y, { mlvl: L.mlvl, elite: Math.random() < 0.15 ? 'champion' : null });
+      e.maxHp *= Sg.HARD.hp; e.hp = e.maxHp; e.dmg *= Sg.HARD.dmg;
       e.siege = 1; e.awake = false; e.sg = nearGate(L, x, y); cur.ents.push(e);
     }
     // 敵將：第二波先鋒，最後一波主將（主城附近或亂世後期，主公也會親征）
