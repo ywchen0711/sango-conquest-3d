@@ -327,6 +327,65 @@
     SS.remove(fig);
     return (snapCache[key] = out);
   };
+  // ─── 物品的 3D 圖示：武器、盔甲、頭盔、盾、手套、靴子、腰帶、項鍊、戒指、藥水、金幣、符石 ───
+  // spec：{ type, weapon, steel, wood, gold, gem, metal, main, sub, tier, glow, liquid, runeBlade }
+  function itemModel(sp) {
+    var g = new T.Group(), mt = metal(sp.metal || '#9aa0ac'), gd = metal(sp.gold || '#b8963a'), gem = mat(sp.gem || '#7aa0b0', { emissive: new T.Color(sp.gem || '#7aa0b0'), emissiveIntensity: .45 }), t = sp.tier || 0;
+    var soft = mat(sp.main || '#8a5a30'), dark = mat(sp.sub || O.shade(sp.main || '#8a5a30', -.3));
+    switch (sp.type) {
+      case 'weapon': { var w = weaponGroup(sp); var bx = new T.Box3().setFromObject(w), c = bx.getCenter(new T.Vector3()); w.position.sub(c); var hold = new T.Group(); hold.add(w); hold.rotation.z = sp.weapon === 'bow' || sp.weapon === 'crossbow' || sp.weapon === 'tome' ? .3 : -.78; if (sp.weapon === 'crossbow') hold.rotation.y = 1.0; g.add(hold); break; }
+      case 'armor': {
+        var plate = sp.plate, tm = plate ? mt : soft;
+        g.add(box(1.25, 1.15, .62, tm, 0, 0, 0)); g.add(box(1.3, .14, .66, mat(sp.sub || '#5a4030'), 0, -.5, 0)); g.add(box(.18, .12, .05, gd, 0, -.5, .34));
+        [-1, 1].forEach(function (s2) { var sh = box(.55, .3, .7, plate ? metal(O.shade(sp.metal || '#9aa0ac', .12)) : dark, s2 * .72, .5, 0); sh.rotation.z = -s2 * .3; g.add(sh); });
+        if (plate) { g.add(box(.9, .6, .05, metal(O.shade(sp.metal || '#9aa0ac', .18)), 0, .12, .33)); for (var r = 0; r < 3; r++) g.add(box(1.0, .05, .04, metal(O.shade(sp.metal || '#9aa0ac', -.25)), 0, -.35 + r * .1, .33)); if (t >= 2) g.add(box(.3, .3, .06, gd, 0, .18, .37)); }
+        else { g.add(box(.12, 1.1, .05, dark, -.3, 0, .33)); g.add(box(.12, 1.1, .05, dark, .3, 0, .33)); }
+        if (sp.cape) { var cp = box(1.3, 1.5, .05, mat(sp.cape, { side: T.DoubleSide }), 0, -.15, -.38); cp.rotation.x = .12; g.add(cp); }
+        break;
+      }
+      case 'helm': {
+        var shell = mesh(new T.SphereGeometry(.55, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mt, 0, 0, 0); g.add(shell); g.add(cyl(.6, .6, .1, t >= 2 ? gd : mt, 0, 0, 0, 20));
+        if (t === 0) { g.add(box(.9, .3, .1, soft, 0, -.15, -.45)); }
+        if (t >= 1 && t <= 2) { var pl = box(.12, .55, .7, mat('#a8362a'), 0, .7, -.05); pl.rotation.x = -.3; g.add(pl); g.add(box(1.0, .06, .3, mt, 0, -.02, .5)); }
+        if (t === 2) [-1, 1].forEach(function (s2) { var wg = box(.06, .55, .35, gd, s2 * .58, .3, 0); wg.rotation.z = -s2 * .5; g.add(wg); });
+        if (t >= 3) { for (var c2 = 0; c2 < 6; c2++) { var a2 = c2 / 6 * 6.283; g.add(cone(.07, .25, gd, Math.sin(a2) * .5, .62, Math.cos(a2) * .5, 6)); } g.add(sph(.1, gem, 0, .45, .5)); [-1, 1].forEach(function (s2) { var fe = box(.05, .9, .1, mat('#d0b47c'), s2 * .25, .9, -.35); fe.rotation.x = -.5; fe.rotation.z = -s2 * .25; g.add(fe); }); }
+        break;
+      }
+      case 'offhand': {
+        var face = mat(sp.main || '#8a5a30'), rim = t === 0 ? mat('#5a3a1c') : metal(sp.sub || '#545a66');
+        if (t === 0) { var rd = cyl(.75, .75, .12, face, 0, 0, 0, 24); rd.rotation.x = Math.PI / 2; g.add(rd); var rr = mesh(new T.TorusGeometry(.75, .06, 6, 24), rim, 0, 0, .02); g.add(rr); g.add(sph(.16, metal('#8a8a8a'), 0, 0, .1)); }
+        else { var sh2 = new T.Shape(); var Wd = t === 2 ? .7 : .6, Hd = t === 2 ? 1.1 : .9; sh2.moveTo(-Wd, Hd * .6); sh2.lineTo(Wd, Hd * .6); sh2.lineTo(Wd, -Hd * .1); sh2.quadraticCurveTo(Wd * .6, -Hd * .8, 0, -Hd); sh2.quadraticCurveTo(-Wd * .6, -Hd * .8, -Wd, -Hd * .1); sh2.lineTo(-Wd, Hd * .6);
+          var ex = mesh(new T.ExtrudeGeometry(sh2, { depth: .1, bevelEnabled: true, bevelSize: .05, bevelThickness: .04, bevelSegments: 1 }), face, 0, 0, -.05); g.add(ex);
+          g.add(box(.12, Hd * 1.4, .06, rim, 0, -.1, .12)); g.add(box(Wd * 1.6, .12, .06, rim, 0, .2, .12));
+          if (t >= 3) { g.add(sph(.22, gd, 0, .15, .16)); [-1, 1].forEach(function (s2) { g.add(sph(.07, gem, s2 * .12, .25, .3)); }); } else g.add(sph(.13, gd, 0, .2, .16)); }
+        break;
+      }
+      case 'gloves': [-1, 1].forEach(function (s2) { var gg = new T.Group(); gg.position.x = s2 * .45; gg.rotation.z = s2 * .15; gg.add(box(.42, .5, .3, sp.plate ? mt : soft, 0, 0, 0)); gg.add(box(.48, .2, .36, sp.plate ? metal(O.shade(sp.metal || '#9aa0ac', -.2)) : dark, 0, -.32, 0)); for (var f = 0; f < 4; f++) gg.add(box(.08, .25, .1, sp.plate ? mt : soft, -.15 + f * .1, .35, .05)); gg.add(box(.1, .2, .1, sp.plate ? mt : soft, s2 * -.25, .1, .05)); g.add(gg); }); break;
+      case 'boots': [-1, 1].forEach(function (s2) { var bg = new T.Group(); bg.position.x = s2 * .38; bg.add(box(.34, .7, .36, sp.plate ? mt : soft, 0, .2, 0)); bg.add(box(.36, .2, .62, sp.plate ? mt : dark, 0, -.2, .13)); bg.add(box(.4, .1, .4, sp.plate ? metal(O.shade(sp.metal || '#9aa0ac', -.25)) : dark, 0, .5, 0)); g.add(bg); }); break;
+      case 'belt': { var bt = mesh(new T.TorusGeometry(.6, .1, 6, 28), soft, 0, 0, 0); bt.rotation.x = 1.25; g.add(bt); g.add(box(.3, .26, .1, gd, 0, -.2, .55)); g.add(box(.18, .26, .2, dark, -.45, -.15, .35)); g.add(box(.18, .26, .2, dark, .45, -.15, .35)); break; }
+      case 'amulet': { for (var k = 0; k < 14; k++) { var a3 = Math.PI * .15 + k / 13 * Math.PI * .7; var ln = mesh(new T.TorusGeometry(.06, .02, 5, 8), gd, Math.cos(a3) * .55 - 0, Math.sin(a3) * .55 - .1, 0); ln.rotation.y = k % 2 ? 1.57 : 0; g.add(ln); } g.add(mesh(new T.OctahedronGeometry(.22), gem, 0, -.45, .05)); g.add(mesh(new T.TorusGeometry(.24, .04, 6, 16), gd, 0, -.45, 0)); break; }
+      case 'ring': { var rg = mesh(new T.TorusGeometry(.38, .09, 8, 24), gd, 0, 0, 0); rg.rotation.x = 1.1; g.add(rg); g.add(mesh(new T.OctahedronGeometry(.17), gem, 0, .38, .1)); break; }
+      case 'potion': { var liq = mat(sp.liquid || '#c02828', { emissive: new T.Color(sp.liquid || '#c02828'), emissiveIntensity: .25 }); g.add(sph(.42, liq, 0, -.1, 0)); g.add(mesh(new T.SphereGeometry(.47, 16, 12), mat('#e8f0f4', { transparent: true, opacity: .3, roughness: .1 }), 0, -.1, 0)); g.add(cyl(.12, .14, .35, mat('#e8f0f4', { transparent: true, opacity: .45 }), 0, .45, 0, 12)); g.add(cyl(.13, .11, .16, mat('#8a6a44'), 0, .66, 0, 10)); break; }
+      case 'gold': for (var q = 0; q < 6; q++) g.add(cyl(.32, .32, .08, metal('#d8b040'), (q % 3 - 1) * .3 + (q > 2 ? .15 : 0), -.2 + (q > 2 ? .09 : 0) + (q === 5 ? .09 : 0), (q > 2 ? -.15 : .1), 20)); break;
+      case 'rune': { g.add(box(.8, 1.0, .18, mat('#5e5646'), 0, 0, 0)); g.add(box(.84, .1, .2, mat('#8a8070'), 0, .5, 0)); var gl = mat('#e08a30', { emissive: new T.Color('#e08a30'), emissiveIntensity: .8 }); var sd = (sp.seed || 1) * 2654435761 >>> 0; for (var y = 0; y < 5; y++) for (var x = 0; x < 2; x++) { sd = (sd * 1103515245 + 12345) >>> 0; if ((sd >>> 16) & 1) { g.add(box(.1, .12, .04, gl, -.08 - x * .13, .3 - y * .15, .1)); g.add(box(.1, .12, .04, gl, .08 + x * .13, .3 - y * .15, .1)); } } break; }
+    }
+    return g;
+  }
+  B.itemModel = itemModel;
+  B.snapItem = function (sp, size) {
+    size = size || 64; var key = 'item' + JSON.stringify(sp) + size;
+    if (snapCache[key]) return snapCache[key];
+    if (!snapRig()) return null;
+    var g = itemModel(sp), hold = new T.Group(); hold.add(g); hold.rotation.set(.35, -.5, 0); if (sp.type === 'weapon') hold.rotation.set(.15, -.35, 0);
+    SS.add(hold); hold.updateMatrixWorld(true);
+    var bx = new T.Box3().setFromObject(hold), sz = bx.getSize(new T.Vector3()), c = bx.getCenter(new T.Vector3());
+    var cam = new T.PerspectiveCamera(24, 1, .1, 100), d = Math.max(sz.x, sz.y) / 2 / Math.tan(12 * Math.PI / 180) * 1.08 + sz.z / 2;
+    cam.position.set(c.x, c.y, c.z + d); cam.lookAt(c);
+    SR.setPixelRatio(1); SR.setSize(size, size, false); SR.setClearColor('#000000', 0); SR.render(SS, cam);
+    var out = document.createElement('canvas'); out.width = out.height = size; out.getContext('2d').drawImage(SR.domElement, 0, 0);
+    SS.remove(hold);
+    return (snapCache[key] = out);
+  };
   // ─── 效能：把每個關節群組裡不動的零件依材質合併（一個人偶從六十幾個 draw call 降到二十幾個） ───
   function mergeGeos(list) {
     var pos = [], nor = [], uv = [];

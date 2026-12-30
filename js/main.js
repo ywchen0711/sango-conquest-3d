@@ -128,6 +128,17 @@
     var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL();
   }
+  // 積木版：存檔欄、選職業都用 3D 積木小人（照存檔裡的裝備拼紙娃娃）
+  var url3 = {};
+  function can3d() { var B3 = window.Oath && window.Oath.B3, W3 = S.W3; return !!(S.L3 && B3 && B3.canSnap && B3.canSnap() && (!W3 || W3.on())); }
+  function hero3dURL(h, size, mode) {
+    if (!can3d()) return null;
+    var look = h.equip ? S.L3.dollLook(h) : S.L3.heroLook(h), k = JSON.stringify(look) + size + mode;
+    if (url3[k]) return url3[k];
+    var sn = window.Oath.B3.snap(look, { w: size, h: size, mode: mode || 'body', angle: .55 });
+    return sn ? (url3[k] = sn.toDataURL()) : null;
+  }
+  S.hero3dURL = hero3dURL;
   function heroPal(cls) { return S.mergePal(S.SIDE_PALETTES[0], S.CLASSES[cls].pal); }
 
   function showTitle() {
@@ -138,7 +149,7 @@
       var d = S.loadSlot(i);
       h += '<div class="slot' + (d ? '' : ' free') + '"><i class="no">' + (i + 1) + '</i>';
       if (d) {
-        h += '<img src="' + iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls)) + '"><div class="info"><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
+        h += '<img class="b3" src="' + (hero3dURL(d, 128, 'body') || iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls))) + '"><div class="info"><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
              S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '<br><small class="sz">存檔 ' + S.storeSize(key(i)) + ' KB</small></div><div class="act"><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button></div>';
       } else h += '<div class="info empty">空的存檔欄</div><div class="act"><button data-new="' + i + '">建立角色</button></div>';
       h += '</div>';
@@ -150,7 +161,7 @@
     var h = '<h2>選擇職業</h2><div class="classes">';
     S.CLASS_KEYS.forEach(function (k) {
       var C = S.CLASSES[k];
-      h += '<button class="cls" data-cls="' + k + '"><img src="' + iconURL(C.sprite, heroPal(k), 64) + '"><b>' + (C.general ? C.general + '・' : '') + C.name + '</b><small>' + C.desc +
+      h += '<button class="cls" data-cls="' + k + '"><img class="b3" src="' + (hero3dURL({ cls: k, name: '' }, 160, 'body') || iconURL(C.sprite, heroPal(k), 64)) + '"><b>' + (C.general ? C.general + '・' : '') + C.name + '</b><small>' + C.desc +
            '</small>' + (S.CLASS_TRAITS[k] ? '<em class="trait">天性「' + S.CLASS_TRAITS[k].name + '」：' + S.CLASS_TRAITS[k].desc + '</em>' : '') + '<span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
     });
     h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';

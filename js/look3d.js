@@ -118,6 +118,31 @@
     var st = dTier(e.offhand); if (st >= 0 && !L.mount) L.shield = D_SHIELD[st][0]; else if (h.equip) L.shield = null;
     return L;
   };
+  // 物品 → 3D 圖示的規格（和紙娃娃同一套顏色，所以背包裡看到的就是穿上去的樣子）
+  var Q_GEM = { normal: '#7a8a9a', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28', set: '#4cb84c', runeword: '#c8a870' };
+  L3.itemSpec = function (it) {
+    if (it.rune != null) return { type: 'rune', seed: it.rune + 1 };
+    if (it.gold) return { type: 'gold' };
+    if (it.potion) return { type: 'potion', liquid: it.potion === 'hp' ? '#c02828' : '#2840c0' };
+    if (it.elixir) return { type: 'potion', liquid: it.elixir === 'skill' ? '#8a40c0' : '#d08a20' };
+    var t = dTier(it), lk = dLook(it);
+    if (it.kind) {
+      var w = D_WKIND[it.kind] || 'sword';
+      if (it.kind === 'sword' && t >= 3) w = 'greatsword'; if (it.kind === 'spear' && t >= 2) w = 'lance';
+      return { type: 'weapon', weapon: w, steel: (lk && lk.metal) || D_METAL[t], wood: (lk && lk.wood) || D_WOOD[t], gold: t >= 2 ? '#d8b040' : '#8a8478', gem: (lk && lk.gem) || D_GEM[t],
+        runeBlade: it.q === 'unique' ? '#d8a040' : it.q === 'set' ? '#6ab07a' : it.q === 'runeword' ? '#c8a870' : undefined, pennant: it.kind === 'spear' ? (it.q === 'unique' ? '#d8a040' : '#a83030') : undefined, cover: '#6a3a3a' };
+    }
+    var slot = it.slot, mtl = (lk && lk.metal) || null;
+    if (slot === 'armor') return { type: 'armor', tier: t, plate: t >= 1 || !!mtl, metal: mtl || D_ARMOR[Math.max(0, t)][0], main: D_ARMOR[0][0], sub: D_ARMOR[0][1], gold: '#c8a040', cape: t >= 2 ? '#7a2e26' : undefined };
+    if (slot === 'helm') return { type: 'helm', tier: t, metal: mtl || D_HELM[Math.max(0, t)], main: '#8a5a30', gold: '#c09a48', gem: '#8a5ad0' };
+    if (slot === 'offhand') return { type: 'offhand', tier: t, main: D_SHIELD[Math.max(0, t)][0], sub: D_SHIELD[Math.max(0, t)][1], gold: '#d8b040', gem: Q_GEM[it.q] || '#d05a4a' };
+    if (slot === 'gloves') return { type: 'gloves', tier: t, plate: t >= 2, metal: D_GLOVE[Math.max(0, t)], main: D_GLOVE[Math.max(0, t)] };
+    if (slot === 'boots') return { type: 'boots', tier: t, plate: t >= 2, metal: D_BOOT[Math.max(0, t)], main: D_BOOT[Math.max(0, t)] };
+    if (slot === 'belt') return { type: 'belt', tier: t, main: ['#7a5434', '#5a3a1c', '#4a4a52', '#7a5c20'][Math.max(0, t)], gold: t >= 2 ? '#d8b040' : '#9a9a9a' };
+    if (slot === 'amulet') return { type: 'amulet', gold: '#c8a040', gem: Q_GEM[it.q] || '#40a070' };
+    if (slot === 'ring1' || slot === 'ring2' || slot === 'ring') return { type: 'ring', gold: it.q === 'normal' ? '#b0b4ba' : '#c8a040', gem: Q_GEM[it.q] || '#40a070' };
+    return null;
+  };
   // 名將對決／群雄戰記的武將：兵種決定裝備，勢力色當主色；女將換髮型與服裝
   var FEMALE = { sunshangxiang: 1, diaochan: 1, zhurong: 1, zhenji: 1, xinxianying: 1, guanyinping: 1, zhangxingcai: 1, daqiao: 1, xiaoqiao: 1, bulianshi: 1, caiyan: 1, huangyueying: 1, wangyi: 1, wuguotai: 1, zoushi: 1 };
   L3.FEMALE = FEMALE;

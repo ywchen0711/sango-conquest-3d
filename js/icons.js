@@ -433,7 +433,32 @@
     var base = cache[ck] || (cache[ck] = draw(key, pal)); base._ck = ck;
     return it.sockets ? withSockets(base, it) : base;
   };
+  // 積木版：物品圖示改成 3D 積木模型（有孔的裝備在下面畫孔）
+  var url3 = {};
+  function icon3d(it) {
+    var B3 = window.Oath && window.Oath.B3; if (!S.L3 || !S.L3.itemSpec || !B3 || !B3.snapItem || !B3.canSnap || !B3.canSnap() || (S.W3 && !S.W3.on())) return null;
+    var sp = S.L3.itemSpec(it); if (!sp) return null;
+    var k = JSON.stringify(sp) + '|' + (it.sockets || 0) + ':' + (it.runes || []).length + (it.q === 'runeword' ? 'rw' : '');
+    if (url3[k]) return url3[k];
+    var c = canvas3d(it, sp, k); if (!c) return null;
+    return (url3[k] = c.toDataURL());
+  }
+  var cv3 = {};
+  function canvas3d(it, sp, k) {
+    if (cv3[k]) return cv3[k];
+    var B3 = window.Oath.B3, src = B3.snapItem(sp, 64); if (!src) return null;
+    var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d'); g.drawImage(src, 0, 0);
+    for (var i = 0; i < (it.sockets || 0); i++) { var x = 5 + i * 11, y = 52; g.fillStyle = '#101010'; g.beginPath(); g.arc(x + 4, y + 4, 4.5, 0, 6.283); g.fill(); if (i < (it.runes || []).length) { g.fillStyle = it.q === 'runeword' ? '#c8a870' : '#d08030'; g.beginPath(); g.arc(x + 4, y + 4, 3, 0, 6.283); g.fill(); } }
+    return (cv3[k] = c);
+  }
+  function key3(it) {
+    var B3 = window.Oath && window.Oath.B3; if (!S.L3 || !S.L3.itemSpec || !B3 || !B3.snapItem || !B3.canSnap || !B3.canSnap() || (S.W3 && !S.W3.on())) return null;
+    var sp = S.L3.itemSpec(it); if (!sp) return null;
+    return [sp, JSON.stringify(sp) + '|' + (it.sockets || 0) + ':' + (it.runes || []).length + (it.q === 'runeword' ? 'rw' : '')];
+  }
+  S.itemIconCanvas3 = function (it) { var kk = key3(it); return kk ? canvas3d(it, kk[0], kk[1]) : null; };
   S.itemIconURL = function (it) {
+    var u3 = icon3d(it); if (u3) return u3;
     var c = S.itemIconCanvas(it);
     return c._url || (c._url = c.toDataURL());
   };

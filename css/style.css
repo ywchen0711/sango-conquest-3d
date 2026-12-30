@@ -478,3 +478,8 @@ p.trait { color: #d8b870; margin: 4px 0; }
 #slg-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #slg-cv { position: relative; z-index: 1; }
 #slg-ui { z-index: 2; }
+/* 積木版：3D 截圖不要用像素放大 */
+img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img, .srow img, .fcu img, .slv img { image-rendering: auto !important; }
+.slot img.b3 { width: 64px; height: 64px; }
+.cls img.b3 { width: 80px; height: 80px; }
+.cell img.icon, img.icon, .slotbox img, .eq img { image-rendering: auto !important; }

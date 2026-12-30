@@ -19,8 +19,18 @@
     anims.push({ c: c, sprite: sprite, pal: pal, hero: opt.hero, still: opt.still, kind: opt.kind || 'melee', color: opt.color || '#f0d070', scale: opt.scale || 1, off: Math.random() * 3 });
     return c;
   }
+  // 積木版：角色改用 3D 積木小人（主角照裝備拼紙娃娃；動物、巨獸維持原圖）
+  function make3d(a) {
+    var B3 = window.Oath && window.Oath.B3, L3 = S.L3; if (!B3 || !L3 || !B3.canSnap || !B3.canSnap()) return null;
+    try {
+      var look = a.hero ? L3.dollLook(a.hero) : (L3.ANIMALS && L3.ANIMALS[a.sprite]) ? null : L3.look(a.sprite, a.pal || {}, a.sprite + JSON.stringify(a.pal || {}), { side: 0 });
+      return look ? B3.snap(look, { w: a.c.width * 2, h: a.c.height * 2, mode: 'body', angle: .55 }) : null;
+    } catch (e) { return null; }
+  }
   function drawActor(a, t) {
     var c = a.c, g = c.getContext('2d'), W = c.width, H = c.height;
+    if (a.img3 === undefined) a.img3 = make3d(a);
+    if (a.img3) { if (!a.drawn3) { g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(W / 2, H * .9, W * .22, H * .05, 0, 0, 6.283); g.fill(); g.imageSmoothingEnabled = true; g.drawImage(a.img3, 0, 0, W, H); a.drawn3 = 1; } return; }
     g.clearRect(0, 0, W, H);
     var cyc = (t + a.off) % 3, unit = W / 24, sc = Math.min(1.5, a.scale), size = 16 * unit * sc * 0.9;
     var frame = 0, dx = 0, dy = 0, atk = -1;
@@ -140,7 +150,7 @@
       var g3 = section('品質', '五種品質 (實際掉落的例子，每次打開都不一樣)', 'cls');
       ['normal', 'magic', 'rare', 'set', 'unique'].forEach(function (q, i) {
         var it = S.makeItem(30, q, { slot: i % 2 ? 'armor' : 'weapon', kind: 'sword' });
-        var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(S.itemIconCanvas(it), 0, 0, 64, 64);
+        var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 0, 0, 64, 64);
         g3.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
       });
       if (S.Legend) {
@@ -149,11 +159,11 @@
         mons.forEach(function (type, i) {
           var M = S.MONSTERS[type], th = S.THEMES.filter(function (t) { return t.mobs.indexOf(type) >= 0; })[0] || S.THEMES[0];
           var it = S.Legend.create(10 + i * 9, { ctx: { mon: (i % 3 === 1 ? '勇猛的 ' : '') + M.name, type: type, elem: M.elem, ai: M.ai, poison: M.poison, area: th.name, theme: th.name, affixes: [] } });
-          var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 4, 4, 48, 48);
+          var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 4, 4, 48, 48);
           gl.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
         });
       }
-      function icon(it) { var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 4, 4, 48, 48); return c; }
+      function icon(it) { var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 4, 4, 48, 48); return c; }
       if (S.FIXED_UNIQUES) {
         var gf = section('傳世名器 (' + S.FIXED_UNIQUES.length + ' 件)', '手工設計的傳奇，數值隨物品等級成長；掉落機率很低 (約 0.12%，傳奇的一半是名器)', 'wide');
         S.FIXED_UNIQUES.forEach(function (U) { var it = S.makeFixedUnique(Math.max(30, U.min), { id: U.id }); gf.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
@@ -165,7 +175,7 @@
     }],
     runes: ['符文', function () {
       if (!S.RUNES) return;
-      function icon(it) { var c = cv(48, 48), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 0, 0, 48, 48); return c; }
+      function icon(it) { var c = cv(48, 48), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 0, 0, 48, 48); return c; }
       var gr = section('符石 (30 種)', '鑲在武器、防具各有不同效果。越後面越稀有，怪物等級太低不會掉', 'wide');
       S.RUNES.forEach(function (r) { var it = S.makeRune(r.i); gr.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
       var gb = section('有孔的白色底材', '白色裝備約 30% 帶孔 (武器、鎧甲最多 5 孔，盾 4 孔，頭盔 3 孔)；營地商人也會賣', 'wide');
@@ -201,7 +211,7 @@
     items: ['道具', function () {
       var gd = section('消耗品', '');
       [[{ potion: 'hp' }, '生命藥水', '回復 40% 生命（Q）'], [{ potion: 'mp' }, '法力藥水', '回復 40% 法力（E）'], [{ gold: 1 }, '金幣', '撿起來自動收下']].forEach(function (p) {
-        var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(S.itemIconCanvas(p[0]), 0, 0, 64, 64);
+        var c = cv(64, 64); c.getContext('2d').imageSmoothingEnabled = false; c.getContext('2d').drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(p[0])) || S.itemIconCanvas(p[0])), 0, 0, 64, 64);
         gd.appendChild(card(c, '<b>' + p[1] + '</b><div class="t">' + p[2] + '</div>'));
       });
       var g2 = section('地圖物件', '');
@@ -268,7 +278,7 @@
     var d = document.createElement('div'); d.className = 'card'; d.style.flexDirection = 'column';
     var row = document.createElement('div'); row.className = 'tiers';
     items.forEach(function (it, i) {
-      var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.itemIconCanvas(it), 4, 4, 48, 48);
+      var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 4, 4, 48, 48);
       var cell = document.createElement('div'); cell.appendChild(c); cell.insertAdjacentHTML('beforeend', it.base + '<br><small class="note">' + ['第 1 階', '第 2 階', '第 3 階', '第 4 階'][i] + '</small>'); row.appendChild(cell);
     });
     d.appendChild(row); d.insertAdjacentHTML('beforeend', '<div class="t">' + info + '</div>');
