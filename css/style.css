@@ -542,3 +542,6 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 .bond { border: 1px solid #5a5040; border-radius: 4px; padding: 4px 8px; font-size: 12px; background: #262019; min-width: 160px; } .bond.on { border-color: #c8a868; background: #33291c; }
 .bond b { display: block; color: #d8c890; } .bond small { display: block; color: #b0a488; } .bond u { color: #f0d890; text-decoration: none; font-weight: 700; } .bond s { color: #6a6250; } .bond i { font-style: normal; color: #a8c8a0; font-size: 11px; }
 .olist td.loy { color: #a8c8a0; } .olist td.loy.low { color: #f08060; font-weight: 700; } .olist .vet { color: #f0c860; margin-left: 3px; font-size: 11px; }
+.mkhero { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 4px; }
+.mkhero label { display: flex; gap: 6px; align-items: center; } .mkhero input, .mkhero select { background: #2a241c; color: #e8dcc0; border: 1px solid #7a6a4a; border-radius: 3px; padding: 3px 6px; font-size: 14px; }
+.slot .sfac { margin-left: 6px; font-size: 11px; color: #c8b890; }

@@ -149,7 +149,7 @@
       var d = S.loadSlot(i);
       h += '<div class="slot' + (d ? '' : ' free') + '"><i class="no">' + (i + 1) + '</i>';
       if (d) {
-        h += '<img class="b3" src="' + (hero3dURL(d, 128, 'body') || iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls))) + '"><div class="info"><b>' + esc(d.name) + '</b><br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
+        h += '<img class="b3" src="' + (hero3dURL(d, 128, 'body') || iconURL(S.CLASSES[d.cls].sprite, heroPal(d.cls))) + '"><div class="info"><b>' + esc(d.name) + '</b>' + (d.conq && S.Conq ? '<small class="sfac">' + (d.conq.fac === 'indep' ? '自立門戶' : S.Conq.facName(d.conq.fac)) + '</small>' : '') + '<br>' + S.CLASSES[d.cls].name + ' ' + d.lvl + ' 級　' +
              S.DIFFS[d.diff].name + '・最遠到 ' + areaName(d.wp[d.diff] || 1) + '<br><small class="sz">存檔 ' + S.storeSize(key(i)) + ' KB</small></div><div class="act"><button data-load="' + i + '">繼續</button><button class="small" data-del="' + i + '">刪除</button></div>';
       } else h += '<div class="info empty">空的存檔欄</div><div class="act"><button data-new="' + i + '">建立角色</button></div>';
       h += '</div>';
@@ -158,14 +158,25 @@
     $('title-body').innerHTML = h;
   }
   function showPicker(slot) {
-    var h = '<h2>選擇職業</h2><div class="classes">';
+    var CQ = S.Conq, h = '';
+    if (CQ) {                                   // 自訂主角：名字、投靠的勢力（或自立門戶）
+      var fo = Object.keys(CQ.FACTIONS).filter(function (f) { return !CQ.FACTIONS[f].indep; }).map(function (f) { var F = CQ.FACTIONS[f]; return '<option value="' + f + '">投靠 ' + F.lord + '（' + CQ.cityName(F.cap) + '起家）</option>'; }).join('');
+      var co = CQ.freeCities().map(function (k) { return '<option value="' + k + '">' + CQ.cityName(k) + '</option>'; }).join('');
+      h += '<h2>建立主角</h2><div class="mkhero"><label>名字 <input id="hero-name" maxlength="10" value="' + esc(CQ.randomName()) + '"></label><button type="button" class="small" id="hero-rnd">隨機</button>' +
+        '<label>勢力 <select id="hero-fac"><option value="indep">自立門戶（獨立勢力，自己當主公）</option>' + fo + '</select></label>' +
+        '<label id="hero-capw">起家之城 <select id="hero-cap">' + co + '</select></label></div>' +
+        '<p class="hint">主角是你自己的人物，不是史上名將。投靠一位諸侯就從他的地盤出發，帶著他麾下的兩名開局武將；自立門戶則從一座群雄的城起家，只有兩位在野名士相助，要自己招兵買馬。</p>';
+    }
+    h += '<h2>選擇職業（戰鬥方式）</h2><div class="classes">';
     S.CLASS_KEYS.forEach(function (k) {
       var C = S.CLASSES[k];
-      h += '<button class="cls" data-cls="' + k + '"><img class="b3" src="' + (hero3dURL({ cls: k, name: '' }, 160, 'body') || iconURL(C.sprite, heroPal(k), 64)) + '"><b>' + (C.general ? C.general + '・' : '') + C.name + '</b><small>' + C.desc +
+      h += '<button class="cls" data-cls="' + k + '"><img class="b3" src="' + (hero3dURL({ cls: k, name: '' }, 160, 'body') || iconURL(C.sprite, heroPal(k), 64)) + '"><b>' + C.name + '</b><small>' + C.desc +
            '</small>' + (S.CLASS_TRAITS[k] ? '<em class="trait">天性「' + S.CLASS_TRAITS[k].name + '」：' + S.CLASS_TRAITS[k].desc + '</em>' : '') + '<span>' + C.trees.slice(0, 6).join('・') + '…共 20 棵技能樹</span></button>';
     });
-    h += '</div><label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>';
+    h += '</div>' + (CQ ? '' : '<label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>');
     var p = $('picker'); p.hidden = false; p.innerHTML = h; p.dataset.slot = slot;
+    var fs = $('hero-fac'); if (fs) { var sync = function () { $('hero-capw').style.display = fs.value === 'indep' ? '' : 'none'; }; fs.onchange = sync; sync(); }
+    var rb = $('hero-rnd'); if (rb) rb.onclick = function () { $('hero-name').value = S.Conq.randomName(); };
     p.scrollIntoView({ behavior: 'smooth' });
   }
   $('title-body').addEventListener('click', function (ev) {
@@ -183,7 +194,8 @@
     }
     else if (b.dataset.cls) {
       var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
-      var hero = S.newHero(b.dataset.cls, name || S.CLASSES[b.dataset.cls].general || S.CLASSES[b.dataset.cls].name);
+      var hero = S.newHero(b.dataset.cls, name || (S.Conq ? S.Conq.randomName() : S.CLASSES[b.dataset.cls].name));
+      if ($('hero-fac')) { hero.fac = $('hero-fac').value; if (hero.fac === 'indep') hero.indepCap = $('hero-cap').value; }
       startGame(slot, hero);
     }
   });
@@ -1085,6 +1097,8 @@
     '<p><b>名將招式</b>：太守與副將會放招牌招式，例如呂布、馬超的單騎突擊，張飛的當陽怒吼，許褚的裂地重擊，諸葛亮、周瑜的火計，黃忠的箭雨，張角的落雷，君主會叫親衛。出手前地上會出現紅色範圍，填滿就出手，趕快離開或翻滾躲開。收服的武將在我軍陣中也會放同一招。</p>' +
     '<p><b>守城戰</b>：敵軍來犯時，畫面會跳到那座城，由<b>該城的守將</b>上陣（有派名將駐守就由最強的駐守武將上陣，否則由本城守將上陣），你操作他守城，另有兩名本城副將隨行；主角留在原地，守城結束後再換回主角，賞金與戰利品歸主角（戰利品送進倉庫）。守將武力、統率越高，等級越高，所以派名將駐守會比較好守。守將陣亡則城池失守。先選打法：「死守城池」靠箭樓、熱油鍋固守，敵軍分三波來攻，還會推衝車撞門。「出城迎戰」在城外野戰，沒有城防支援，敵軍一口氣殺到，但斬殺敵軍主將（主公親征時連主公一起）就會全軍潰逃，賞賜加倍。敵軍由先鋒、主將帶隊，主城附近或後期主公也會親征。他們都很強，也會放招牌招式；敵將身邊的士兵攻擊 +25%，打倒敵將後附近的敵兵會軍心動搖。城門內外各有一面戰鼓，可以隨時出城突擊或退回城內。</p>' +
     '<p><b>守將與單挑</b>：選死守或出城之前，可以先挑哪一位守將上陣。每守住一次城，那位守將就成為「守城老將」，下次上陣高一級（最多 +5，單挑獲勝多加一級）。敵軍主將殺到時可能陣前叫陣：接受單挑的話兩軍停手觀戰，贏了敵軍士氣崩潰；生命低於兩成算落敗，守將退回城心、敵軍士氣大振；不理會的話敵將攻勢更猛。</p>' +
+    '<p><b>自訂主角</b>：主角是你自己的人物，不是史上名將。建立角色時取名字、選職業（戰鬥方式），再選要投靠哪一位諸侯（從他的地盤出發，帶著他麾下的兩名開局武將），或自立門戶（從一座群雄的城起家，自己當主公，只有兩位在野名士相助）。</p>' +
+    '<p><b>國力加成</b>：我軍佔的城越多，敵軍越強：敵城等級提高，小兵、副將、遊擊將與來犯敵軍的生命、攻擊也跟著上升（天下地圖標題會顯示），遊擊將與守城來犯的敵軍也會變多。</p>' +
     '<p><b>遊擊將</b>：敵城的城外會有一到三名遊擊將帶著親兵巡邏，他們是菁英敵將，生命很厚，也會放名將招式。打倒有賞金與好裝備，還有機會招降。偶爾會遇到在野武將，打贏有機會收服；我軍城池偶爾也會有敵軍遊擊將來騷擾。武將名冊共八百人，分屬各路諸侯，另有一批在野武將。</p>' +
     '<p><b>內政</b>：在天下地圖（G）點我軍的城，可以前往，或花金子屯田（每月稅收）、築城（城門更硬）、練兵（守城時多守城兵助戰）。築城和練兵也讓諸侯來攻時更難失守。城池失守後，建設會減半。</p>' +
     '<p><b>外交與情報</b>：天下地圖上只看得到我軍城池與相鄰城池的守將、兵力；其他城標著「？」，點下去可以派細作打探（情報 4 個月）。點敵城也可以對那位諸侯送禮（好感上升）、停戰（好感 50 以上，6 個月互不侵犯）、結盟（好感 75 以上，12 個月互不侵犯、情報共享、守城時鄰近的盟軍派兵助戰）。攻打停戰或同盟的諸侯會撕毀盟約，各路諸侯的好感也會下降。諸侯之間也會結盟、背盟。</p>' +

@@ -378,7 +378,8 @@
   function soldierType(f, kind) { var ff = S.MONSTERS['s_' + f + '_spear'] ? f : 'neutral'; return S.MONSTERS['s_' + ff + '_' + kind] ? 's_' + ff + '_' + kind : 's_' + ff + '_spear'; }
   function spawnWave() {
     var L = cur.L, h = G.hero, last = cur.wave === cur.waves.length - 1;
-    var n = Math.min(Sg.HARD.cap, Sg.HARD.base + Math.floor(L.mlvl / 8) + cur.wave * 3) + (cur.mode === 'sortie' ? 2 : 0);
+    var pw = S.Elites && S.Elites.power ? S.Elites.power() : 0;   // 國力越大，來犯的敵軍越多
+    var n = Math.min(Sg.HARD.cap + Math.floor(pw / 3), Sg.HARD.base + Math.floor(L.mlvl / 8) + cur.wave * 3 + Math.floor(pw / 3)) + (cur.mode === 'sortie' ? 2 : 0);
     var gates = Object.keys(L.gates), kinds = ['spear', 'halb', 'shield', 'bow', 'xbow', 'cav', 'spear', 'bow'];
     for (var i = 0; i < n; i++) {
       var gk = i < n * 0.6 || gates.length < 2 ? cur.src : gates[Math.floor(Math.random() * gates.length)], g = L.gates[gk];

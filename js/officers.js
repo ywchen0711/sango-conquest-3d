@@ -150,7 +150,12 @@
   O.ensure = function (h) {
     if (!h) return null;
     if (!h.offs) {
-      var st = START[h.cls] || [];
+      var fk = h.fac || h.cls, st = START[fk] ? START[fk].slice() : [];
+      if (fk === 'indep') {                    // 自立門戶：從在野名士裡找一名武將、一名謀士相助
+        var W = ((S.Roster && S.Roster.wanderers && S.Roster.wanderers.length ? S.Roster.wanderers : O.WANDER) || []).slice().sort(function () { return Math.random() - 0.5; });
+        var g1 = W.filter(function (n) { return O.data(n).type !== 'str'; })[0], s1 = W.filter(function (n) { return O.data(n).type === 'str'; })[0];
+        st = [g1, s1].filter(Boolean);
+      }
       h.offs = { have: st.slice(), field: st[0] ? [st[0]] : [], strat: st[1] || null, form: 'yulin', visits: {} };
     }
     h.offs.visits = h.offs.visits || {};

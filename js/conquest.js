@@ -66,16 +66,38 @@
   C.facOf = function (k) { return k === 'neutral' || !C.FACTIONS[k] ? C.NEUTRAL : C.FACTIONS[k]; };
   C.facName = function (k) { return C.facOf(k).lord + (k === 'neutral' ? '' : '軍'); };
 
+  // 自訂主角：可以投靠任一勢力（h.fac），或自立門戶（h.fac = 'indep'，從一座群雄的城起家）
+  C.START = START;
+  C.facKey = function (h) { return h.fac || h.cls; };
+  C.freeCities = function () { return Object.keys(C.CITIES).filter(function (k) { return !START[k]; }); };
+  C.makeIndep = function (h) {
+    var cap = h.indepCap && !START[h.indepCap] ? h.indepCap : C.freeCities()[0];
+    C.FACTIONS.indep = { lord: h.name, hero: h.name, cap: cap, color: '#6a5a86', gens: [], indep: 1 };
+    if (S.Roster && S.Roster.fac) S.Roster.fac.indep = [];          // 自立門戶沒有現成的武將，要自己招攬
+    if (S.MONSTERS && S.MONSTERS.s_neutral_spear && !S.MONSTERS.s_indep_spear) Object.keys(S.MONSTERS).forEach(function (k) { var m = /^s_neutral_(.+)$/.exec(k); if (m) S.MONSTERS['s_indep_' + m[1]] = Object.assign({}, S.MONSTERS[k], { pal: { a: '#6a5a86', b: '#b8b0c8' } }); });
+  };
   C.ensure = function (h) {
     if (!h) return null;
+    var fk = h.conq && h.conq.fac ? h.conq.fac : C.facKey(h);
+    if (fk === 'indep') { if (!C.FACTIONS.indep || (h.fac === 'indep' && C.FACTIONS.indep.lord !== h.name)) C.makeIndep(h); }
+    else if (C.FACTIONS.indep && h.fac !== undefined) delete C.FACTIONS.indep;
     if (!h.conq || !h.conq.own) {
       var own = {};
       Object.keys(C.CITIES).forEach(function (k) { own[k] = START[k] || 'neutral'; });
-      h.conq = { fac: h.cls, own: own, month: 1, unified: 0, last: null };
+      if (fk === 'indep') own[C.FACTIONS.indep.cap] = 'indep';
+      h.conq = { fac: fk, own: own, month: 1, unified: 0, last: null };
     }
     var cap = C.FACTIONS[h.conq.fac].cap, q0 = h.conq;
     if (!Object.keys(q0.own).some(function (k) { return q0.own[k] === q0.fac; })) q0.own[cap] = q0.fac;
     return h.conq;
+  };
+  // 自訂主角的隨機名字（避開名冊上的武將）
+  var SUR = '王李張劉陳楊趙黃周吳徐孫胡朱高林何郭馬羅梁宋鄭謝韓唐馮于董蕭程曹袁鄧許傅沈曾彭呂蘇盧蔣蔡賈丁魏薛葉閻余潘杜戴夏鍾汪田任姜范方石姚譚廖鄒熊金陸郝孔白崔康毛邱秦江史顧侯邵孟龍萬段雷錢湯尹黎易常武喬賀賴龔文'.split('');
+  var GIV = '子元伯仲叔季文武德義仁禮智信忠孝雲風山川玄青白赤安平定遠明昭景興承宗嗣嘉彥休英豪傑雄威烈勇毅剛直正方圓長孝廉恭儉讓謙慎敬通達'.split('');
+  C.randomName = function () {
+    var R = S.Roster, taken = R && R.owner ? R.owner : {};
+    for (var k = 0; k < 50; k++) { var n = SUR[Math.floor(Math.random() * SUR.length)] + GIV[Math.floor(Math.random() * GIV.length)] + (Math.random() < 0.5 ? GIV[Math.floor(Math.random() * GIV.length)] : ''); if (!taken[n] && !(S.Off && S.Off.WANDER && S.Off.WANDER.indexOf(n) >= 0)) return n; }
+    return '無名';
   };
   C.mine = function (h) { var q = h.conq || C.ensure(h); return Object.keys(q.own).filter(function (k) { return q.own[k] === q.fac; }); };
   C.canEnter = function (h, id) {
@@ -89,7 +111,7 @@
     return d[id] || 0;
   };
   // 國力：比開局多打下幾座城。敵城每多一座 +2 級、守軍與守將也跟著變強
-  C.power = function (h) { var q = C.ensure(h); return Math.max(0, C.mine(h).length - Object.keys(START).filter(function (k) { return START[k] === q.fac; }).length); };
+  C.power = function (h) { var q = C.ensure(h); return Math.max(0, C.mine(h).length - (q.fac === 'indep' ? 1 : Object.keys(START).filter(function (k) { return START[k] === q.fac; }).length)); };
   C.powerLv = function (h) { return C.power(h) * 3; };
   C.lvl = function (h, id) {
     var q = C.ensure(h), enemy = q.own[id] !== q.fac;
@@ -363,7 +385,7 @@
     q.unified++;
     G.msg('★★★ ' + C.facName(q.fac) + ' 統一天下！ ★★★', '#ffe080');
     setTimeout(function () {
-      if (confirm(C.FACTIONS[q.fac].hero + ' 統一了天下！\n要重新開始爭霸嗎？（各陣營回到開局，你的角色與裝備保留）')) { delete h.conq; C.ensure(h); C.go(C.FACTIONS[h.cls].cap); }
+      if (confirm(C.FACTIONS[q.fac].hero + ' 統一了天下！\n要重新開始爭霸嗎？（各陣營回到開局，你的角色與裝備保留）')) { delete h.conq; C.ensure(h); C.go(C.FACTIONS[C.facKey(h)].cap); }
     }, 1500);
   };
 
@@ -457,7 +479,6 @@
   // 職業選單顯示陣營與名將
   Object.keys(C.FACTIONS).forEach(function (k) {
     var c = S.CLASSES[k], f = C.FACTIONS[k]; if (!c) return;
-    c.general = f.hero; c.faction = f.lord;
-    c.desc = '【' + f.lord + '軍・' + f.hero + '】從' + C.cityName(f.cap) + '出發。' + c.desc;
+    c.homeFac = k;                              // 職業只決定戰鬥方式；勢力在選角時另外挑
   });
 })(window.Sango);

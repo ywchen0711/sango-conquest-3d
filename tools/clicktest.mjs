@@ -20,7 +20,7 @@ for (const cls of classes) {
     const S = Sango, G = S.G; G.goFloor(1, 0); const L = G.L, me = G.me;
     L.ents.forEach(e => { if (e.kind === 'mon') e.dead = true; }); L.spawns.length = 0;
     let tx = me.x + 2, ty = me.y; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1.5, 1.5]]) if (!L.solid(me.x + dx, me.y + dy)) { tx = me.x + dx; ty = me.y + dy; break; }
-    const m = S.spawnMonster(L, 'fallen', tx, ty, {}); m.awake = true; m.speed = 0; m.dmg = [0, 0]; m.maxHp = m.hp = 99999; window._m = m; window._hp0 = m.hp; window._anim = 0;
+    const m = S.spawnMonster(L, 'fallen', tx, ty, {}); m.awake = true; m.speed = 0; m.dmg = [0, 0]; m.maxHp = m.hp = 99999; m._pw = m._hard = 1; window._m = m; window._hp0 = m.hp; window._anim = 0;
     return { x: m.x, y: m.y };
   });
   await wait(400);

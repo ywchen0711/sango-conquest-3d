@@ -21,6 +21,19 @@
 
   // ---- 一般小兵加強 ----
   E.on = true;
+  // 國力加成：我軍每多佔一座城，敵軍（小兵、副將、遊擊將、守城來犯的敵軍）生命 +5%、攻擊 +3%（太守另有自己的加成）
+  E.POW = { hp: 0.05, dmg: 0.03, hpMax: 3, dmgMax: 2 };
+  E.power = function () { var h = hero(); return h && h.conq && C.power ? C.power(h) : 0; };
+  E.powMul = function () { var p = E.power(); return { hp: Math.min(E.POW.hpMax, 1 + p * E.POW.hp), dmg: Math.min(E.POW.dmgMax, 1 + p * E.POW.dmg) }; };
+  function empower(L) {
+    var m = E.powMul(); if (m.hp <= 1 && m.dmg <= 1) return;
+    L.ents.forEach(function (e) {
+      if (e._pw || e.kind !== 'mon' || e.dead || e.side === 0) return;
+      e._pw = 1;
+      if (e.fort || e.siegeObj || e.npcOff || e.cityBoss || e.sideBoss) return;
+      e.maxHp *= m.hp; e.hp *= m.hp; e.dmg *= m.dmg;
+    });
+  }
   function harden(L) {
     if (!E.on || S.Siege && S.Siege.active && S.Siege.active()) return;
     L.ents.forEach(function (e) {
@@ -36,9 +49,9 @@
   function soldierType(f, kind) { var ff = S.MONSTERS['s_' + f + '_spear'] ? f : 'neutral'; return S.MONSTERS['s_' + ff + '_' + kind] ? 's_' + ff + '_' + kind : S.MONSTERS['s_' + ff + '_halb'] ? 's_' + ff + '_halb' : 's_' + ff + '_spear'; }
   function spotFar(L, near) {
     var cx = L.w / 2, cy = L.h / 2, me = G.me;
-    for (var k = 0; k < 200; k++) {
+    for (var k = 0; k < 400; k++) {
       var x = Math.floor(rnd(3, L.w - 3)) + 0.5, y = Math.floor(rnd(3, L.h - 3)) + 0.5;
-      if (!free(L, x, y)) continue;
+      if (k < 200 ? !free(L, x, y) : !(L.walk(Math.floor(y) * L.w + Math.floor(x)) && !L.solid(x, y))) continue;   // 主角在城內（城門關著）時，後半段只看地面
       if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) < 11) continue;            // 不在城內
       if (me && Math.hypot(x - me.x, y - me.y) < (near ? 10 : 18)) continue;      // 不要一進城就撞上
       return { x: x, y: y };
@@ -72,7 +85,7 @@
       var foes = C.ADJ[L.city].map(function (n) { return q.own[n]; }).filter(function (f) { return f !== q.fac && f !== 'neutral' && (!C.atkOk || C.atkOk(f, q.fac)); });
       if (foes.length && Math.random() < (E.raidP != null ? E.raidP : 0.2)) { var ff = pick(foes); out.push([pick(roamPool(ff, L.city)) || null, ff]); }
     } else {
-      var lv = C.lvl(h, L.city), n = 1 + (lv >= 25 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0);
+      var lv = C.lvl(h, L.city), n = Math.min(5, 1 + (lv >= 25 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0) + Math.floor(E.power() / 6));   // 國力越大，遊擊將越多
       var pool = roamPool(owner, L.city).sort(function () { return Math.random() - 0.5; });
       for (var i = 0; i < n && i < pool.length; i++) out.push([pool[i], owner]);
     }
@@ -124,17 +137,27 @@
     });
   }
 
+  // 天下地圖標題與進城訊息：顯示敵軍強化
+  var html0 = C.mapHtml;
+  C.mapHtml = function () {
+    var s = html0.apply(this, arguments), m = E.powMul();
+    if (m.hp <= 1) return s;
+    return s.replace(/(國力加成：敵城 \+\d+ 級)/, '$1・敵軍生命 +' + Math.round((m.hp - 1) * 100) + '%、攻擊 +' + Math.round((m.dmg - 1) * 100) + '%');
+  };
   var go0 = C.go;
   C.go = function () {
     var r = go0.apply(this, arguments);
-    if (G.L && G.L.city) { try { E.populate(G.L); } catch (err) { console.error(err); } }
+    if (G.L && G.L.city) {
+      try { E.populate(G.L); } catch (err) { console.error(err); }
+      var m = E.powMul(); if (m.hp > 1 && G.hero && G.hero.conq && G.hero.conq.own[G.L.city] !== G.hero.conq.fac) G.msg('我軍勢大，敵軍嚴陣以待：生命 +' + Math.round((m.hp - 1) * 100) + '%、攻擊 +' + Math.round((m.dmg - 1) * 100) + '%', '#e0a080');
+    }
     return r;
   };
   var upd0 = G.update, t0 = 0;
   G.update = function (dt) {
     upd0.apply(this, arguments);
     var L = G.L; if (!L || !L.city || !G.me) return;
-    t0 -= dt; if (t0 <= 0) { t0 = 0.25; harden(L); rewards(L); }
+    t0 -= dt; if (t0 <= 0) { t0 = 0.25; harden(L); if (E.on) empower(L); rewards(L); }
     patrol(L, dt);
   };
 })(window.Sango);

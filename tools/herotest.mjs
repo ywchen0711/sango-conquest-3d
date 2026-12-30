@@ -1,0 +1,46 @@
+// 自訂主角：選角畫面（名字、投靠勢力或自立門戶、起家之城）、投靠勢力的開局、自立門戶的開局與運作。node tools/herotest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(1000);
+await ev(() => { localStorage.clear(); }); await page.goto('http://local.test/index.html'); await wait(1000);
+await ev(() => document.querySelector('[data-new="3"]').click()); await wait(400);
+const u1 = await ev(() => ({ name: document.getElementById('hero-name').value, facs: document.querySelectorAll('#hero-fac option').length, caps: document.querySelectorAll('#hero-cap option').length, famous: [...document.querySelectorAll('.cls b')].map(b => b.textContent).filter(t => t.includes('・')).length }));
+ok(u1.name.length >= 2 && u1.facs === 13 && u1.caps >= 5 && u1.famous === 0, 'picker: random custom name, 12 factions + independent, no famous generals on class cards ' + JSON.stringify(u1));
+await shot('h-picker');
+// 投靠劉備、職業狂戰士
+await ev(() => { document.getElementById('hero-name').value = '韓子昭'; document.getElementById('hero-fac').value = 'jianxian'; document.getElementById('hero-fac').onchange(); document.querySelector('.cls[data-cls="berserker"]').click(); }); await wait(1500);
+const j1 = await ev(() => { const S = Sango, G = S.G, q = G.hero.conq, o = S.Off.ensure(G.hero); return { name: G.hero.name, cls: G.hero.cls, fac: q.fac, city: G.L.city, have: o.have, mine: S.Conq.mine(G.hero) }; });
+ok(j1.name === '韓子昭' && j1.cls === 'berserker' && j1.fac === 'jianxian' && j1.mine.includes('xiaopei') && j1.have.includes('關羽'), 'joining 劉備: start in his land with his officers ' + JSON.stringify(j1));
+// 自立門戶
+await page.goto('http://local.test/index.html'); await wait(1000);
+await ev(() => document.querySelector('[data-new="4"]').click()); await wait(400);
+const cap = await ev(() => { document.getElementById('hero-name').value = '沈平遠'; document.getElementById('hero-fac').value = 'indep'; document.getElementById('hero-fac').onchange(); const s = document.getElementById('hero-cap'); s.value = s.options[2].value; document.querySelector('.cls[data-cls="ranger"]').click(); return s.options[2].value; }); await wait(1500);
+const i1 = await ev(() => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq, o = S.Off.ensure(G.hero); return { fac: q.fac, F: C.FACTIONS.indep && C.FACTIONS.indep.lord, mine: C.mine(G.hero), city: G.L.city, have: o.have, facName: C.facName('indep'), gen: C.general('indep', C.mine(G.hero)[0]) }; });
+ok(i1.fac === 'indep' && i1.F === '沈平遠' && i1.mine.length === 1 && i1.mine[0] === cap && i1.city === cap && i1.have.length >= 1, 'independent: own lord, one starting city, wandering officers ' + JSON.stringify(i1));
+const i2 = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; for (let i = 0; i < 6; i++) C.aiTurn(G.hero); C.toggleMap(); await new Promise(r => setTimeout(r, 500)); const lbl = document.querySelectorAll('#conqmap .city').length; document.getElementById('conqmap').remove();
+  const nb = C.ADJ[C.mine(G.hero)[0]].find(k => q.own[k] !== q.fac); C.go(nb, C.mine(G.hero)[0]); await new Promise(r => setTimeout(r, 800)); const okEnter = G.L.city === nb; C.capture(nb); return { lbl, okEnter, mine: C.mine(G.hero).length, month: q.month }; });
+ok(i2.lbl === 30 && i2.okEnter && i2.mine === 2, 'independent realm plays: AI turns, map, attack and capture ' + JSON.stringify(i2));
+const i3 = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; const city = C.mine(G.hero).find(k => k !== C.FACTIONS.indep.cap) || C.mine(G.hero)[0]; C.go(C.FACTIONS.indep.cap); await new Promise(r => setTimeout(r, 500));
+  const foe = Object.keys(C.FACTIONS).find(f => f !== 'indep' && Object.values(q.own).includes(f)); S.Siege._force(foe, city); await new Promise(r => setTimeout(r, 1500)); const c = S.Siege.ctl(); const r = { ctl: c && c.name, cls: G.hero.cls }; S.Siege.choose('hold'); await new Promise(r => setTimeout(r, 600)); r.foes = (S.Siege._cur() || { ents: [] }).ents.length; S.Siege._reset(); await new Promise(r => setTimeout(r, 300)); r.back = G.hero.name; return r; });
+ok(i3.ctl && i3.foes > 0 && i3.back === '沈平遠', 'independent city defense works ' + JSON.stringify(i3));
+await ev(() => { Sango.G.save(); }); await page.goto('http://local.test/index.html'); await wait(1200);
+const s1 = await ev(() => [...document.querySelectorAll('.slot .info')].map(d => d.textContent).filter(t => /沈平遠|韓子昭/.test(t)));
+await shot('h-slots');
+await ev(() => document.querySelector('[data-load="4"]').click()); await wait(1500);
+const s2 = await ev(() => { const S = Sango, C = S.Conq, G = S.G; return { fac: G.hero.conq.fac, lord: C.FACTIONS.indep && C.FACTIONS.indep.lord, mine: C.mine(G.hero).length }; });
+ok(s1.length === 2 && s1.some(t => t.includes('自立門戶')) && s1.some(t => t.includes('劉備軍')) && s2.lord === '沈平遠' && s2.mine === 2, 'saves show the faction; independent save reloads ' + JSON.stringify({ s1, s2 }));
+ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
+await b.close();

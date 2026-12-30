@@ -93,7 +93,7 @@
   // 主將：主城由主公親守，其他城從名冊抽（每月輪替）
   C.general = function (owner, id) {
     var F = C.FACTIONS[owner];
-    if (F && id === F.cap && !(S.Off && S.Off.has(F.lord))) return F.lord;
+    if (F && id === F.cap && !F.indep && !(S.Off && S.Off.has(F.lord))) return F.lord;   // 自立門戶的主公就是主角自己，不會出來守城
     var g = Ro.garrison(owner, id, 1)[0];
     return g || '無名校尉';
   };

@@ -108,7 +108,7 @@
   function cityLore(id) { return Lore.CITY[cityName(id)] || ''; }
   function heroCard() {
     var h = hero(), q = h.conq, F = C.FACTIONS[q.fac];
-    return heroName() + '：玩家扮演的主將，效忠' + F.lord + '，' + h.lvl + ' 級。' + (Lore.P[F.hero] ? '風格近似' + F.hero + '（' + Lore.P[F.hero][4] + '）。' : '');
+    return heroName() + '：玩家扮演的主將，' + (F.indep ? '自立門戶、自任主公' : '效忠' + F.lord) + '，' + h.lvl + ' 級。' + (Lore.P[F.hero] ? '風格近似' + F.hero + '（' + Lore.P[F.hero][4] + '）。' : '');
   }
   // 玩家沒有資料，借用陣營名將的性格挑範本
   function heroTags() { var h = hero(); return Lore.P[h.name] ? h.name : C.FACTIONS[h.conq.fac].hero; }
