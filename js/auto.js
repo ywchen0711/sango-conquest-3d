@@ -432,6 +432,8 @@
         var cq = S.Conq.ensure(h);
         var fgate = S.Fort && cq.own[L.city] !== cq.fac ? S.Fort.blocking(L, me) : null;
         if (fgate) { A.state = '攻破' + fgate.tag; fight(L, me, h, fgate); return; }   // 城門未破：先攻門
+        var aso = S.Assault && cq.own[L.city] !== cq.fac ? S.Assault.objective(L, me) : null;   // 士氣還高：先砍帥旗、燒糧倉、拆器械
+        if (aso) { A.state = '打擊士氣：' + (aso.tag || aso.name); fight(L, me, h, aso); return; }
         if (cq.own[L.city] !== cq.fac && L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
         var croad = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq.own[o.to] !== cq.fac; })[0];
         if (croad && h.lvl + S.DIFFS[h.diff || 0].mlvl < S.Conq.lvl(h, croad.to) - 2) croad = null;   // 等級不夠就留下來練功

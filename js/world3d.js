@@ -171,7 +171,8 @@
   // ─── 地圖物件 ───
   function objMesh(L, o) {
     var b = B.Builder();
-    if (o.kind === 'road') { b.add('box', '#4a3020', 0, 0, 0, .12, 1.1, .12); b.add('box', '#8a6a40', 0, .75, .02, .9, .3, .06); }
+    if (o.kind === 'tunnel') { for (var wi = 0; wi < 8; wi++) { var wa = wi / 8 * 6.283; b.add('box', '#7e7a70', Math.cos(wa) * .42, 0, Math.sin(wa) * .42, .26, .4, .26, wa); } b.add('cyl', '#101418', 0, .05, 0, .6, .36, .6); b.add('box', '#4a3422', -.5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', .5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', 0, 1.35, 0, 1.1, .08, .1); b.add('prism', '#5a3a2a', 0, 1.45, 0, 1.3, .35, .8); }
+    else if (o.kind === 'road') { b.add('box', '#4a3020', 0, 0, 0, .12, 1.1, .12); b.add('box', '#8a6a40', 0, .75, .02, .9, .3, .06); }
     else if (o.kind === 'chest') { var cc = o.rare ? '#8a3a2a' : '#7a5030'; b.add('box', cc, 0, 0, 0, .7, .4, .45); if (!o.open) b.add('box', O.shade(cc, .1), 0, .4, 0, .72, .18, .47); else { b.tilt(-1.1, 0, function () { b.add('box', O.shade(cc, .1), 0, .4, -.22, .72, .1, .47); }); } b.add('box', '#b8963a', 0, .3, .23, .1, .14, .03); }
     else if (o.kind === 'shrine') { var sc = o.used ? '#606068' : (S.SHRINES[o.shrine] || {}).color || '#7a9ab0'; b.add('box', '#8a8a84', 0, 0, 0, .8, .25, .8); b.add('box', '#9a9a94', 0, .25, 0, .4, .9, .4); b.add('sph', sc, 0, 1.25, 0, .4, .4, .4, 0, o.used ? null : { glow: .8 }); }
     else if (o.kind === 'fire') { for (var i = 0; i < 7; i++) { var a = i / 7 * 6.283; b.add('box', '#7e7a70', Math.cos(a) * .35, 0, Math.sin(a) * .35, .2, .14, .2, a); } b.add('cone', '#d8702a', 0, .05, 0, .35, .6, .35, 0, { glow: 1.4 }); }
@@ -193,6 +194,7 @@
     var me = G.me;
     if (e === me) return { f: B.cachedFigure(L3.dollLook ? L3.dollLook(G.hero) : L3.heroLook(G.hero)), h: 1, sig: S.dollSig ? S.dollSig(G.hero) : '' };
     if (e.kind === 'trap') { var tb = B.Builder(); tb.add('box', '#303038', 0, 0, 0, .5, .3, .5); tb.add('box', S.ELEM_COLOR[e.sk && e.sk.shot ? e.sk.shot.elem : 'fire'] || '#a04030', 0, .3, 0, .3, .1, .3, 0, { glow: .8 }); return { f: tb.build(), st: 1 }; }
+    if (e.siegeObj) return { f: L3.fort(e.siegeObj, { lit: e.lit, flag: '#8a3030' }), st: 1, fortScale: 1, sig: e.siegeObj + (e.lit ? 1 : 0) };
     if (e.fort) { var D = S.Fort && S.Fort.SPEC ? null : null; var ft = e.fort === 'gate' ? 'gate' : e.sprite === 'fcata' ? 'cata' : 'tower'; var fd = (S.FORT_TYPES || {})[e.ftype] || {}; return { f: L3.fort(ft, { mine: e.mine, roof: fd.roof, ball: fd.ball }), st: 1, fortScale: 1 }; }
     var sp = e.sprite || 'spear';
     if (L3.ANIMALS[sp]) return { f: L3.animal(sp, e.pal), animal: 1 };
@@ -318,10 +320,11 @@
       seenE.add(e);
       var rec = figs.get(e);
       // 紙娃娃：主角換了裝備就重新拼一個積木小人
+      if (rec && e.siegeObj && !e.dead && rec.sig !== e.siegeObj + (e.lit ? 1 : 0)) { scene.remove(rec.f); figs.delete(e); rec = null; }
       if (rec && e === G.me && !rec.dying && S.dollSig && rec.sig !== S.dollSig(G.hero)) { scene.remove(rec.f); figs.delete(e); rec = null; }
       if (!rec) {
         var F = entFig(e); rec = { f: F.f, animal: F.animal, st: F.st, sig: F.sig, ang: e.facing < 0 ? -Math.PI / 2 : Math.PI / 2, lx: e.x, ly: e.y };
-        var sc = (e.scale || 1) * (F.st ? .55 : FS) * (e.fort === 'gate' ? 1.6 : 1); rec.s0 = sc; rec.f.scale.setScalar(sc);
+        var sc = (e.scale || 1) * (F.st ? .55 : FS) * (e.fort === 'gate' ? 1.6 : e.siegeObj ? 1.45 : 1); rec.s0 = sc; rec.f.scale.setScalar(sc);
         scene.add(rec.f); figs.set(e, rec);
       }
       var tz = S.Relief.zAt(L, e.x, e.y); e._rz3 = e._rz3 == null || Math.abs(e._rz3 - tz) > 3 ? tz : e._rz3 + (tz - e._rz3) * .25;

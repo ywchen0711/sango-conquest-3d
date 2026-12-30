@@ -1,0 +1,425 @@
+/*
+ * 攻城戰略（積木版新增）：讓攻城不再是「打破一扇門、衝進去砍太守」
+ *   - 守軍士氣 0–100：士氣越高，太守越難打（受到的傷害 ×0.15 起），太守的攻擊也越痛
+ *       拆箭樓、破城門、砍倒帥旗、燒糧倉、打倒副將、殺守軍都會讓士氣下降
+ *   - 帥旗：城內兩三面大旗，旗下的守軍傷害 +30%；砍倒一面士氣 −14
+ *   - 糧倉：怕火（火焰傷害 ×2），燒掉士氣 −18
+ *   - 烽火台：靠近時守軍會點火求援（3 秒），點起來就有援軍殺到；先拆掉就不會
+ *   - 太守：血量剩 66%、33% 時召親衛隊；士氣高時每隔一陣子城內派出援軍
+ *   - 密道：部分城外有一口古井，走進去直接通到城內（繞過城門，但城門口的器械照打）
+ *   - 城池地形：江城有大河切過（只有原本的道路變成橋）、山城有山脊峽谷與落石、
+ *     帝都有甕城、濮陽鄴城有火油田、南中有瘴氣林、北方邊城有烽火台、西涼有沙塵旋風
+ */
+(function (S) {
+  'use strict';
+  var G = S.G, C = S.Conq, R = S.Relief, M = R.M, Fo = S.Fort;
+  var A = S.Assault = {};
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function hsh(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { var s = seed >>> 0 || 1; return function () { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) / 16777216; }; }
+
+  // ---- 每座城的地形特色 ----
+  A.TERRAIN = {
+    river:   { name: '大江橫流', desc: '大河把城外切開，只有道路架著橋', cities: ['shouchun', 'jianye', 'wu', 'jiangling', 'jiangxia', 'chaisang', 'xiapi'] },
+    barbican:{ name: '甕城', desc: '城門外再築一圈甕城，入口開在側面，困在裡面會被箭樓夾擊', cities: ['luoyang', 'changan', 'xuchang', 'ye', 'xiangyang', 'chengdu', 'jianye'] },
+    pass:    { name: '山脊峽谷', desc: '山脊夾出狹窄的峽谷，山上不時有落石', cities: ['hanzhong', 'zitong', 'jiangzhou', 'tianshui', 'jinyang'] },
+    oil:     { name: '火油田', desc: '地上潑滿火油，守軍不時點火，地面冒煙就快跑', cities: ['puyang', 'ye', 'jiangxia', 'shouchun', 'linzi'] },
+    miasma:  { name: '瘴氣林', desc: '有毒的瘴氣在林間飄移，待在裡面會中毒', cities: ['jianning', 'kuaiji', 'changsha', 'jiangzhou'] },
+    beacon:  { name: '烽火台', desc: '城外有烽火台，靠近時守軍會點火召來援軍，先拆掉它', cities: ['beiping', 'pingyuan', 'xiaopei', 'wan', 'xinye', 'runan', 'wuwei', 'jinyang', 'linzi', 'xiapi'] },
+    sand:    { name: '沙塵旋風', desc: '沙塵旋風在城外遊走，捲到會被吹開、受傷', cities: ['wuwei', 'tianshui', 'beiping'] }
+  };
+  A.features = function (id) { return Object.keys(A.TERRAIN).filter(function (k) { return A.TERRAIN[k].cities.indexOf(id) >= 0; }); };
+  A.hasTunnel = function (id) { return hsh(id + 'tunnel') % 10 < 4; };
+
+  // 從城門到城中心的路（沿著距離場往下走），切地形時保留這些格子
+  // 敵城城門是關著的（擋路），算距離時暫時當作打開
+  function distOpen(L) {
+    var saved = [];
+    (L.fortGates || []).forEach(function (g) { g.tiles.forEach(function (ti) { saved.push([ti, L.tiles[ti]]); L.tiles[ti] = 0; }); });
+    var d = L.dist(L.center.x, L.center.y);
+    saved.forEach(function (p) { L.tiles[p[0]] = p[1]; });
+    return d;
+  }
+  A.distOpen = distOpen;
+  function keepPaths(L) {
+    var W = L.w, keep = new Uint8Array(W * L.h), d = distOpen(L);
+    var pts = Object.keys(L.gates).map(function (k) { return L.gates[k]; });
+    L.objs.forEach(function (o) { if (o.kind === 'road') pts.push({ x: Math.floor(o.x), y: Math.floor(o.y) }); });
+    pts.forEach(function (g) {
+      var x = g.x, y = g.y, n = 0;
+      if (d[y * W + x] < 0) return;
+      while (n++ < 4000) {
+        for (var oy = -1; oy <= 1; oy++) for (var ox = -1; ox <= 1; ox++) { var qx = x + ox, qy = y + oy; if (qx >= 0 && qy >= 0 && qx < W && qy < L.h) keep[qy * W + qx] = 1; }
+        var cur = d[y * W + x]; if (cur <= 0) break;
+        var bx = -1, by = -1, bd = cur;
+        for (var k = 0; k < 8; k++) { var dx = [1, -1, 0, 0, 1, 1, -1, -1][k], dy = [0, 0, 1, -1, 1, -1, 1, -1][k], v = d[(y + dy) * W + x + dx]; if (v >= 0 && v < bd) { bd = v; bx = x + dx; by = y + dy; } }
+        if (bx < 0) break; x = bx; y = by;
+      }
+    });
+    return keep;
+  }
+  function nearCity(L, x, y, pad) { var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2); return Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= 8 + (pad || 3); }
+  function killProp(L, i) { L.props = L.props.filter(function (p) { return p.lm || p.y * L.w + p.x !== i; }); }
+
+  function carveRiver(L, rnd, keep) {
+    var W = L.w, H = L.h, cx = Math.floor(W / 2), cy = Math.floor(H / 2), vert = rnd() < 0.5, side = rnd() < 0.5 ? -1 : 1;
+    var bb = A.features(L.city || '').indexOf('barbican') >= 0 || A.features(L.cityId || '').indexOf('barbican') >= 0 ? 6 : 0, off = 14 + bb + Math.floor(rnd() * 3), base = (vert ? cx : cy) + side * off, wz = 0, bridges = [];
+    var span = vert ? H : W;
+    for (var t = 1; t < span - 1; t++) {
+      var c = Math.round(base + Math.sin(t * 0.13 + rnd() * 0.02) * 2.5), half = 2;
+      for (var k = -half; k <= half; k++) {
+        var x = vert ? c + k : t, y = vert ? t : c + k; if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+        if (nearCity(L, x, y, 2 + bb)) continue;
+        var i = y * W + x;
+        if (keep[i]) { L.mat[i] = M.board; if (L.tiles[i] === 3) { L.tiles[i] = 0; killProp(L, i); } bridges.push(i); continue; }   // 橋
+        killProp(L, i); L.tiles[i] = 2; L.mat[i] = M.water; L.z[i] = Math.max(0, L.z[i] - 1); wz++;
+      }
+    }
+    return wz > 20;
+  }
+  function carveBarbican(L) {
+    var W = L.w, cx = Math.floor(W / 2), cy = Math.floor(L.h / 2), sp = L.fortSpec || { h: 6 }, cz = L.fortCz || L.z[(cy + 3) * W + cx], made = 0;
+    var mat = Fo.WALL[sp.wall] ? Fo.WALL[sp.wall].m : M.brick, r0 = 8 + (sp.moat ? 3 : 2), r1 = r0 + 3;
+    [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]].forEach(function (g, gi) {
+      var open = gi % 2 ? 1 : -1;   // 入口開在左或右側
+      for (var a = r0; a <= r1; a++) for (var b = -3; b <= 3; b++) {
+        var front = a === r1, sideW = Math.abs(b) === 3;
+        if (!front && !sideW) continue;
+        if (sideW && b === 3 * open && a < r1) continue;       // 側邊入口
+        var x = g[1] ? cx + g[1] * a : cx + b, y = g[2] ? cy + g[2] * a : cy + b;
+        if (x < 2 || y < 2 || x >= W - 2 || y >= L.h - 2) continue;
+        var i = y * W + x; killProp(L, i); L.tiles[i] = 2; L.mat[i] = mat; L.z[i] = cz + Math.max(3, sp.h - 2) + ((x + y) % 2 && front ? 1 : 0); made++;
+      }
+      // 甕城內的地面壓平
+      for (var a2 = r0; a2 < r1; a2++) for (var b2 = -2; b2 <= 2; b2++) { var x2 = g[1] ? cx + g[1] * a2 : cx + b2, y2 = g[2] ? cy + g[2] * a2 : cy + b2, j = y2 * W + x2; if (L.tiles[j] === 3) { L.tiles[j] = 0; killProp(L, j); } if (L.tiles[j] === 0) { L.z[j] = cz; L.mat[j] = M.slab; } }
+      // 甕城外一格補平，入口要走得到
+      for (var a3 = r0 - 1; a3 <= r1 + 1; a3++) { var b3 = 4 * open, x3 = g[1] ? cx + g[1] * a3 : cx + b3, y3 = g[2] ? cy + g[2] * a3 : cy + b3, k3 = y3 * W + x3; if (x3 > 1 && y3 > 1 && x3 < W - 1 && y3 < L.h - 1 && L.mat[k3] !== M.water) { L.tiles[k3] = 0; L.z[k3] = cz; killProp(L, k3); if (L.mat[k3] === M.rock) L.mat[k3] = M.dirt; } }
+    });
+    return made > 0;
+  }
+  function carveRidges(L, rnd, keep) {
+    var W = L.w, H = L.h, n = 0;
+    for (var r = 0; r < 6; r++) {
+      var x = 3 + rnd() * (W - 6), y = 3 + rnd() * (H - 6), a = rnd() * 6.283, len = 10 + rnd() * 14;
+      for (var s = 0; s < len; s++) {
+        x += Math.cos(a); y += Math.sin(a); a += (rnd() - 0.5) * 0.5;
+        for (var w = -1; w <= 1; w++) {
+          var px = Math.round(x + Math.cos(a + 1.57) * w), py = Math.round(y + Math.sin(a + 1.57) * w);
+          if (px < 2 || py < 2 || px >= W - 2 || py >= H - 2 || nearCity(L, px, py, 4)) continue;
+          var i = py * W + px; if (keep[i] || L.mat[i] === M.water) continue;
+          killProp(L, i); L.tiles[i] = 2; L.mat[i] = M.rock; L.z[i] = L.z[i] + 4 + (w === 0 ? 2 : 0); n++;
+        }
+      }
+    }
+    return n > 20;
+  }
+  function paintPatches(L, rnd, keep, matK, count, rad) {
+    var W = L.w, H = L.h, out = [];
+    for (var t = 0, tries = 0; t < count && tries < 200; tries++) {
+      var x = 4 + Math.floor(rnd() * (W - 8)), y = 4 + Math.floor(rnd() * (H - 8));
+      if (nearCity(L, x, y, 3) || L.tiles[y * W + x] !== 0) continue;
+      if (out.some(function (o) { return Math.hypot(o.x - x, o.y - y) < rad * 2.5; })) continue;
+      out.push({ x: x + 0.5, y: y + 0.5, r: rad }); t++;
+      if (matK) for (var oy = -rad; oy <= rad; oy++) for (var ox = -rad; ox <= rad; ox++) { if (ox * ox + oy * oy > rad * rad) continue; var qx = x + ox, qy = y + oy; if (qx < 1 || qy < 1 || qx >= W - 1 || qy >= H - 1) continue; var i = qy * W + qx; if (L.tiles[i] === 0 && L.mat[i] !== M.water) L.mat[i] = matK; }
+    }
+    return out;
+  }
+
+  // ---- 掛上 C.make：城池生成後再改地形 ----
+  var make0 = C.make;
+  C.make = function (id, diff) {
+    var L = make0.apply(this, arguments);
+    try { decorate(L, id); } catch (e) { console.warn('assault decorate', e); }
+    return L;
+  };
+  function decorate(L, id) {
+    var q = C.ensure(G.hero), enemy = q.own[id] !== q.fac, rnd = rng(hsh(id) ^ (Date.now() & 0xffff));
+    L.cityId = id;
+    var feats = A.features(id), keep = keepPaths(L), done = [];
+    L.assault = { feats: [], hz: [], beacons: [], tunnel: null, enemy: enemy };
+    feats.forEach(function (f) {
+      var ok = false;
+      if (f === 'river') ok = carveRiver(L, rnd, keep);
+      else if (f === 'barbican') ok = carveBarbican(L);
+      else if (f === 'pass') ok = carveRidges(L, rnd, keep);
+      else if (f === 'oil') { L.assault.oil = paintPatches(L, rnd, keep, M.ash, 7, 2); ok = L.assault.oil.length > 0; }
+      else if (f === 'miasma') { L.assault.fog = paintPatches(L, rnd, keep, null, 5, 3).map(function (p) { p.vx = (rnd() - 0.5) * 0.6; p.vy = (rnd() - 0.5) * 0.6; p.hx = p.x; p.hy = p.y; return p; }); ok = L.assault.fog.length > 0; }
+      else if (f === 'beacon') { L.assault.beaconAt = paintPatches(L, rnd, keep, null, 2, 1); ok = L.assault.beaconAt.length > 0; }
+      else if (f === 'sand') { L.assault.wind = paintPatches(L, rnd, keep, null, 3, 1).map(function (p) { p.a = rnd() * 6.283; return p; }); ok = L.assault.wind.length > 0; }
+      if (ok) done.push(f);
+    });
+    L.assault.feats = done;
+    // 密道：城外一口古井 → 城內
+    if (enemy && A.hasTunnel(id)) {
+      var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2), d = null;
+      for (var t = 0; t < 60 && !d; t++) {
+        var a = rnd() * 6.283, rr = 12 + rnd() * 6, x = Math.floor(cx + Math.cos(a) * rr), y = Math.floor(cy + Math.sin(a) * rr);
+        if (x > 2 && y > 2 && x < L.w - 3 && y < L.h - 3 && L.tiles[y * L.w + x] === 0) d = { x: x, y: y };
+      }
+      if (d) { var o = { kind: 'tunnel', name: '古井（密道）', x: d.x + 0.5, y: d.y + 0.5, to: { x: cx + 3.5, y: cy + 4.5 } }; L.objs.push(o); L.assault.tunnel = o; }
+    }
+    // 重算可走範圍：新地形之後每個城門都要走得到城中心，走不到的格子封起來
+    var dd = distOpen(L);
+    var okAll = Object.keys(L.gates).every(function (k) { var g = L.gates[k]; return dd[g.y * L.w + g.x] >= 0; });
+    if (!okAll) {     // 保險：把保留路線整條打通
+      for (var i = 0; i < keep.length; i++) if (keep[i] && L.tiles[i] === 2 && (L.mat[i] === M.water || L.mat[i] === M.rock)) { L.tiles[i] = 0; L.mat[i] = M.board; }
+    }
+    L.reach = L.dist(L.center.x, L.center.y);
+  }
+
+  // ---- 進城：生出帥旗、糧倉、烽火台，設定士氣 ----
+  var SIEGE_OBJ = { banner: { name: '帥旗', hp: 3 }, granary: { name: '糧倉', hp: 5 }, beacon: { name: '烽火台', hp: 2.5 } };
+  // 軍令：每次攻城抽 2–3 條，完成越多，攻下時賞賜越好
+  var ORDERS = {
+    fast:     { name: '四分鐘內攻下', test: function (L, as) { return as.tk <= 240; }, live: function (L, as) { return as.tk <= 240 ? Math.floor((240 - as.tk) / 60) + ':' + ('0' + Math.floor((240 - as.tk) % 60)).slice(-2) : '逾時'; }, end: 1 },
+    granary:  { name: '燒掉糧倉', test: function (L, as) { return as.objs.some(function (e) { return e.siegeObj === 'granary' && e.dead; }); } },
+    banners:  { name: '砍倒所有帥旗', test: function (L, as) { return as.objs.filter(function (e) { return e.siegeObj === 'banner'; }).every(function (e) { return e.dead; }); } },
+    towers:   { name: '拆光守城器械', test: function (L) { return !L.ents.some(function (e) { return e.fort === 'tower' && !e.dead && !e.mine; }); } },
+    deputies: { name: '擊敗所有副將', test: function (L) { var d = L.ents.filter(function (e) { return e.deputy; }); return d.length > 0 && d.every(function (e) { return e.dead; }); }, need: function (L) { return L.ents.some(function (e) { return e.deputy; }); } },
+    allgates: { name: '攻破兩座以上城門', test: function (L) { return (L.fortGates || []).filter(function (g) { return g.broken; }).length >= 2; } },
+    rout:     { name: '士氣打到 0 再斬太守', test: function (L, as) { return as.morale <= 0; } },
+    tunnel:   { name: '從密道潛入', test: function (L, as) { return !!as.tunUsed; }, need: function (L, as) { return !!as.tunnel; } },
+    beacon:   { name: '烽火一座都沒點起', test: function (L, as) { return !as.beacons.some(function (b) { return b.lit; }); }, need: function (L, as) { return as.beacons.length > 0; }, end: 1 }
+  };
+  A.ORDERS = ORDERS;
+  function pickOrders(L, as) {
+    var keys = Object.keys(ORDERS).filter(function (k) { return !ORDERS[k].need || ORDERS[k].need(L, as); });
+    keys.sort(function () { return Math.random() - 0.5; });
+    return keys.slice(0, L.mlvl >= 30 ? 3 : 2).map(function (k) { return { k: k, done: 0 }; });
+  }
+  function reward(L, as) {
+    var h = G.hero, n = 0, lines = [];
+    (as.orders || []).forEach(function (o) { var O = ORDERS[o.k]; if (o.done || O.test(L, as)) { o.done = 1; n++; } lines.push((o.done ? '✔ ' : '✘ ') + O.name); });
+    var gold = Math.round(n * (120 + L.mlvl * 25)); if (gold) { h.gold += gold; }
+    var me = G.me;
+    for (var i = 0; i < n; i++) S.dropItem(L, me.x + (i - 1) * 0.8, me.y + 0.8, S.makeItem(L.mlvl, S.rollQuality(G.st.mf, 1.5 + i * 1.2), { cls: h.cls }));
+    if (n === (as.orders || []).length && n) { S.dropItem(L, me.x, me.y - 0.8, S.makeItem(L.mlvl + 2, S.rollQuality(G.st.mf + 200, 4), { cls: h.cls })); if (S.makeRune && S.rollRune) S.dropItem(L, me.x + 0.8, me.y - 0.8, S.makeRune(S.rollRune(L.mlvl))); }
+    var grade = !as.orders || !as.orders.length ? '' : n === as.orders.length ? '甲上' : n >= 2 ? '甲' : n === 1 ? '乙' : '丙';
+    G.msg('【戰功評定 ' + grade + '】' + lines.join('　') + (gold ? '　賞金 ' + gold : '') + (n === (as.orders || []).length && n ? '　軍令全數達成，另賜寶物！' : ''), '#ffd890');
+    h.conqStats = h.conqStats || { sieges: 0, perfect: 0 }; h.conqStats.sieges++; if (grade === '甲上') h.conqStats.perfect++;
+  }
+  function spawnObj(L, kind, x, y) {
+    if (L.solid(x, y)) return null;
+    var def = Object.assign({}, S.MONSTERS.fort_tower, { name: SIEGE_OBJ[kind].name, sprite: 'ftower' });
+    var e = S.spawnMonster(L, 'fort_tower', x, y, { mlvl: L.mlvl, def: def });
+    var D = S.DIFFS[L.diff || 0];
+    e.maxHp = e.hp = S.monHp(L.mlvl) * D.hp * SIEGE_OBJ[kind].hp; e.dmg = 0; e.siegeObj = kind; e.home = { x: x, y: y }; e.tag = SIEGE_OBJ[kind].name; e.name = SIEGE_OBJ[kind].name;
+    e.res = kind === 'granary' ? { fire: -100, cold: 50, light: 20, poison: 100, magic: 0, phys: 0 } : { fire: 0, cold: 40, light: 30, poison: 100, magic: 10, phys: 0 };
+    e.speed = 0; e.cd = 99; e.facing = 1;
+    return e;
+  }
+  A.spawn = function (L) {
+    var as = L.assault; if (!as || as.spawned) return; as.spawned = 1;
+    if (!as.enemy) return;
+    var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2);
+    as.morale = 100; as.max = 100; as.waveT = 50; as.phase = 0; as.objs = [];
+    var spots = [[-5, -5], [5, -5], [-5, 5], [5, 5], [-6, 0], [6, 0]], rn = rng(hsh(L.city || 'x'));
+    var nb = 2 + (L.fortSpec && L.fortSpec.def.length >= 3 ? 1 : 0);
+    spots.sort(function () { return rn() - 0.5; });
+    for (var i = 0; i < nb; i++) { var e = spawnObj(L, 'banner', cx + spots[i][0] + 0.5, cy + spots[i][1] + 0.5); if (e) as.objs.push(e); }
+    var gx = spots[nb] || [0, 5], g = spawnObj(L, 'granary', cx + gx[0] + 0.5, cy + gx[1] + 0.5); if (g) as.objs.push(g);
+    (as.beaconAt || []).forEach(function (p) { var b = spawnObj(L, 'beacon', p.x, p.y); if (b) { b.lit = 0; b.light = 0; as.objs.push(b); as.beacons.push(b); } });
+    as.orders = pickOrders(L, as); as.tk = 0;
+    var f = as.feats.map(function (k) { return A.TERRAIN[k].name; });
+    G.msg('【攻城】守軍士氣 100：士氣越高太守越難打。拆器械、破城門、砍帥旗、燒糧倉、斬副將都能打擊士氣' + (f.length ? '。地形：' + f.join('、') : '') + (as.tunnel ? '。傳聞城外有一口通往城內的古井' : ''), '#e8c890');
+    G.msg('【軍令】' + as.orders.map(function (o) { return ORDERS[o.k].name; }).join('、') + '：達成越多，攻下時賞賜越豐厚', '#f0d890');
+    A.hud();
+  };
+
+  // ---- 士氣 ----
+  function drop(L, n, why) {
+    var as = L.assault; if (!as || as.morale == null || n <= 0) return;
+    var before = as.morale; as.morale = Math.max(0, as.morale - n);
+    if (why) G.msg('守軍士氣 −' + Math.round(n) + '（' + why + '）　剩 ' + Math.round(as.morale), '#e0b070');
+    [[60, '守軍開始動搖了！'], [30, '守軍士氣大挫，太守身邊的親兵四散！'], [0, '守軍潰不成軍！太守已無心戀戰']].forEach(function (t) { if (before > t[0] && as.morale <= t[0]) G.msg('★ ' + t[1], '#ffd070'); });
+    A.hud();
+  }
+  A.drop = drop;
+  A.mul = function (L) { var as = L && L.assault; if (!as || as.morale == null) return 1; return 0.15 + 0.85 * Math.pow(1 - as.morale / 100, 1.5); };
+  A.hud = function () {
+    var L = G.L, as = L && L.assault, el = document.getElementById('siegehud');
+    var show = as && as.morale != null && !as.taken && L.city && C.ensure(G.hero).own[L.city] !== C.ensure(G.hero).fac;
+    if (!show) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'siegehud'; document.body.appendChild(el); }
+    el.hidden = false;
+    var m = Math.round(as.morale), alive = function (k) { return as.objs.filter(function (e) { return e.siegeObj === k && !e.dead; }).length; };
+    var tw = L.ents.filter(function (e) { return e.fort === 'tower' && !e.dead && !e.mine; }).length;
+    el.innerHTML = '<b>守軍士氣</b><span class="mbar"><i style="width:' + m + '%;background:' + (m > 60 ? '#b05040' : m > 30 ? '#c09040' : '#6a9a5a') + '"></i></span><em>' + m + '</em>' +
+      '<small>太守受傷 ×' + A.mul(L).toFixed(2) + '　帥旗 ' + alive('banner') + '　糧倉 ' + alive('granary') + '　器械 ' + tw + (as.beacons.length ? '　烽火台 ' + alive('beacon') : '') + '</small>' +
+      (as.orders && as.orders.length ? '<small class="ord">軍令：' + as.orders.map(function (o) { var O = ORDERS[o.k], d = o.done || (!O.end && O.test(L, as)); if (d) o.done = 1; return '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✔' : '□') + O.name + (O.live ? ' ' + O.live(L, as) : '') + '</span>'; }).join('　') + '</small>' : '');
+  };
+
+  // 傷害：太守依士氣減傷、加傷；帥旗附近守軍 +25%
+  var hit0 = S.hit;
+  S.hit = function (src, t, pk, o) {
+    var L = G.L, as = L && L.assault;
+    if (as && as.morale != null && pk && t && src && src !== t) {
+      var f = 1;
+      if (t.cityBoss) f = A.mul(L);
+      else if (src.cityBoss) f = 1 + as.morale / 100 * 0.3;
+      if (src.kind === 'mon' && !src.fort && !src.siegeObj && t.side !== 1 && as.objs.some(function (b) { return b.siegeObj === 'banner' && !b.dead && dist(b, src) < 9; })) f *= 1.3;
+      if (f !== 1) { var q2 = {}; for (var k in pk) q2[k] = typeof pk[k] === 'number' ? pk[k] * f : pk[k]; arguments[2] = q2; }
+    }
+    return hit0.apply(this, arguments);
+  };
+
+  // ---- 地形危害 ----
+  var HZ = { kind: 'hazard', side: -1, x: 0, y: 0, hp: 1, maxHp: 1, buffSum: function () { return 0; }, name: '地形' };
+  function targets(L) { return [G.me].concat(L.ents.filter(function (o) { return !o.dead && (o.kind === 'minion' || (o.kind === 'mon' && !o.fort && !o.siegeObj && !o.cityBoss)); })).filter(function (o) { return o && !o.dead && !(o === G.me && G.dead); }); }
+  function zap(L, x, y, r, pk, col, name) {
+    HZ.x = x; HZ.y = y; HZ.lvl = L.mlvl; HZ.name = name;
+    S.fx({ kind: 'ring', x: x, y: y, r: r, color: col, dur: 0.3, fill: 1 });
+    targets(L).forEach(function (o) { if (Math.hypot(o.x - x, o.y - y) < r) S.hit(HZ, o, pk, {}); });
+  }
+  var pend = [];
+  function warn(L, x, y, r, wait, pk, col, name) { S.fx({ kind: 'ring', x: x, y: y, r: r, color: col, dur: wait }); pend.push({ L: L, t: wait, x: x, y: y, r: r, pk: pk, col: col, name: name }); }
+
+  A.update = function (dt) {
+    var L = G.L; if (!L || !L.assault || !L.city) return;
+    var as = L.assault, me = G.me, D = S.DIFFS[L.diff || 0], dm = S.monDmg(L.mlvl) * D.dmg;
+    for (var i = pend.length - 1; i >= 0; i--) { var p = pend[i]; p.t -= dt; if (p.t > 0) continue; pend.splice(i, 1); if (p.L === L) zap(L, p.x, p.y, p.r, p.pk, p.col, p.name); }
+    if (!me || G.dead) return;
+    as.tk = (as.tk || 0) + dt;
+    // 火油田：只在敵城會被點燃
+    if (as.oil && as.enemy && !as.taken) as.oil.forEach(function (o) {
+      o.cd = (o.cd == null ? 3 + Math.random() * 6 : o.cd) - dt;
+      if (o.cd <= 0) { o.cd = 7 + Math.random() * 6; if (dist(o, me) < 12) warn(L, o.x, o.y, o.r + 0.6, 1.2, { fire: dm * 1.1 }, '#c8602a', '火油'); }
+    });
+    // 瘴氣：飄移，每 0.5 秒毒一次（城池攻下後仍在，那是地形）
+    if (as.fog) as.fog.forEach(function (f) {
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (Math.hypot(f.x - f.hx, f.y - f.hy) > 6 || L.solid(f.x, f.y)) { f.vx = -f.vx + (Math.random() - 0.5) * 0.2; f.vy = -f.vy + (Math.random() - 0.5) * 0.2; f.x += f.vx * dt * 2; f.y += f.vy * dt * 2; }
+      f.t = (f.t || 0) + dt;
+      if (f.t > 0.5) { f.t = 0; if (dist(f, me) < 16) { S.fx({ kind: 'ring', x: f.x, y: f.y, r: f.r, color: '#6a8a4a', dur: 0.55, fill: 1 }); targets(L).forEach(function (o) { if (dist(o, f) < f.r) { HZ.x = f.x; HZ.y = f.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { poison: dm * 0.16 }, {}); } }); } }
+    });
+    // 沙塵旋風：遊走、吹開
+    if (as.wind) as.wind.forEach(function (w) {
+      w.a += (Math.random() - 0.5) * dt * 2; var nx = w.x + Math.cos(w.a) * dt * 2.2, ny = w.y + Math.sin(w.a) * dt * 2.2;
+      if (L.solid(nx, ny) || nearCity(L, nx, ny, 1)) w.a += Math.PI * (0.6 + Math.random() * 0.8); else { w.x = nx; w.y = ny; }
+      w.t = (w.t || 0) + dt;
+      if (w.t > 0.35) { w.t = 0; if (dist(w, me) < 18) S.fx({ kind: 'ring', x: w.x, y: w.y, r: 1.3, color: '#b09a6a', dur: 0.4 }); targets(L).forEach(function (o) { if (dist(o, w) < 1.3) { HZ.x = w.x; HZ.y = w.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { phys: dm * 0.35 }, { knock: 1 }); } }); }
+    });
+    // 山脊落石
+    if (as.feats.indexOf('pass') >= 0 && as.enemy && !as.taken) {
+      as.rockT = (as.rockT == null ? 6 : as.rockT) - dt;
+      if (as.rockT <= 0) { as.rockT = 5 + Math.random() * 4; var ax = me.x + (Math.random() - 0.5) * 6, ay = me.y + (Math.random() - 0.5) * 6; if (!nearCity(L, ax, ay, 0)) warn(L, ax, ay, 1.6, 1.3, { phys: dm * 1.4 }, '#8a7a60', '落石'); }
+    }
+    if (!as.enemy || as.taken || as.morale == null) return;
+    // 攻下了就停
+    if (C.ensure(G.hero).own[L.city] === C.ensure(G.hero).fac) { as.taken = 1; A.hud(); return; }
+    // 物件固定在原地、不攻擊；死掉的扣士氣
+    as.objs.forEach(function (e) {
+      if (!e.dead) { e.x = e.home.x; e.y = e.home.y; e.cd = 99; e.facing = 1; }
+      if (e.dead && !e.asDone) {
+        e.asDone = 1;
+        if (e.siegeObj === 'banner') drop(L, 14, '砍倒了帥旗');
+        else if (e.siegeObj === 'granary') { drop(L, 18, '糧倉燒毀'); S.fx({ kind: 'ring', x: e.x, y: e.y, r: 3, color: '#d06a2a', dur: 0.8, fill: 1 }); }
+        else if (e.siegeObj === 'beacon') drop(L, 6, '拆了烽火台');
+      }
+    });
+    // 烽火台：主角靠近就點火（3 秒），點起來召援軍
+    as.beacons.forEach(function (b) {
+      if (b.dead || b.lit) return;
+      if (dist(b, me) < 9) { b.light += dt; if (b.light === dt) G.msg('烽火台的守軍正在點火求援！快拆掉它', '#ff9060'); if (Math.floor(b.light * 2) !== Math.floor((b.light - dt) * 2)) S.text(b, '點火 ' + Math.max(0, 3 - b.light).toFixed(0), '#ff8040'); }
+      else b.light = Math.max(0, b.light - dt * 0.5);
+      if (b.light >= 3) { b.lit = 1; S.fx({ kind: 'ring', x: b.x, y: b.y, r: 2.5, color: '#e0702a', dur: 1, fill: 1 }); G.msg('烽火點起來了！援軍殺到！', '#ff7050'); wave(L, 2, 'champion'); as.morale = Math.min(100, as.morale + 8); A.hud(); }
+    });
+    // 其他死亡：器械、城門、副將、守軍
+    L.ents.forEach(function (e) {
+      if (!e.dead || e.asDone || e.side === 0 || e.mine) return;
+      e.asDone = 1;
+      if (e.siegeObj) return;
+      if (e.fort === 'tower') drop(L, 6, '拆了' + (e.tag || '器械'));
+      else if (e.fort === 'gate') drop(L, 9, '攻破' + (e.tag || '城門'));
+      else if (e.deputy) drop(L, 10, '副將 ' + e.deputy + ' 敗走');
+      else if (e.kind === 'mon' && !e.cityBoss) drop(L, e.elite === 'champion' || e.elite === 'unique' ? 1.5 : 0.35);
+    });
+    // 太守：66%、33% 召親衛
+    var boss = L.ents.filter(function (e) { return e.cityBoss && !e.dead; })[0];
+    if (boss && !boss.asHp && boss.cityNamed) { boss.asHp = 1; boss.maxHp *= 1.6; boss.hp = boss.maxHp; }
+    if (boss && boss.maxHp) {
+      var fr = boss.hp / boss.maxHp;
+      if ((as.phase === 0 && fr < 0.66) || (as.phase === 1 && fr < 0.33)) {
+        as.phase++;
+        var n = as.morale > 30 ? 2 : 1;
+        G.msg(boss.name + '：「親衛隊，給我上！」', '#ff9070'); S.text(boss, '親衛隊！', '#ff8060', 1);
+        for (var k = 0; k < n; k++) pack(L, boss.x + (k ? 2 : -2), boss.y + 1.5, 3, k === 0 ? 'champion' : null);
+        if (as.phase === 2 && as.morale > 30) { boss.buffs = boss.buffs || []; S.addBuff && S.addBuff(boss, { id: 'lastStand', name: '背水一戰', stats: { def: 40 }, t: 10, max: 10 }); G.msg(boss.name + ' 背水一戰，防禦大增 10 秒', '#ff9070'); }
+      }
+    }
+    // 士氣高時，城內每隔一陣子派兵出城反擊
+    as.waveT -= dt;
+    if (as.waveT <= 0) { as.waveT = 55 + Math.random() * 20; if (as.morale >= 45) { G.msg('城中守軍出城反擊！', '#e09060'); wave(L, 1, as.morale > 75 ? 'champion' : null); } }
+    if (Math.floor(as.tk) !== Math.floor(as.tk - dt)) A.hud();
+  };
+  function solType(L) { var own = C.ensure(G.hero).own[L.city], t = 's_' + own + '_spear'; return S.MONSTERS[t] ? t : ['brigand', 'xbowman', 'ironRider'][Math.floor(Math.random() * 3)]; }
+  function pack(L, x, y, n, elite) {
+    for (var k = 0; k < 8 && L.solid(x, y); k++) { x += (Math.random() - 0.5) * 3; y += (Math.random() - 0.5) * 3; }
+    if (L.solid(x, y)) return;
+    for (var i = 0; i < n; i++) {
+      var px = x + (Math.random() - 0.5) * 1.5, py = y + (Math.random() - 0.5) * 1.5; if (L.solid(px, py)) { px = x; py = y; }
+      var e = S.spawnMonster(L, solType(L), px, py, { mlvl: L.mlvl, elite: i === 0 ? elite : null });
+      if (e) { e.aggro = 1; e.target = G.me; e.reinf = 1; }
+    }
+  }
+  // 援軍：在主角附近 8–11 格的空地出現
+  function wave(L, packs, elite) {
+    var me = G.me, dm = L.dist(Math.floor(me.x), Math.floor(me.y));
+    for (var p = 0; p < packs; p++) {
+      for (var t = 0; t < 30; t++) {
+        var a = Math.random() * 6.283, r = 8 + Math.random() * 3, x = me.x + Math.cos(a) * r, y = me.y + Math.sin(a) * r;
+        var i = Math.floor(y) * L.w + Math.floor(x);
+        if (x > 1 && y > 1 && x < L.w - 1 && y < L.h - 1 && !L.solid(x, y) && dm[i] >= 0 && dm[i] < 24) { pack(L, x, y, 3 + Math.floor(L.mlvl / 30), elite); break; }
+      }
+    }
+  }
+  A.wave = wave;
+  // 自動練功用：士氣 > 25 時，回傳最近的帥旗／糧倉／烽火台／器械（走得到的）
+  A.objective = function (L, me) {
+    var as = L.assault; if (!as || as.morale == null || as.morale <= 25 || as.taken) return null;
+    var now = performance.now();
+    if (as._obj && !as._obj.dead && now - as._objT < 1000) return as._obj;
+    as._objT = now; as._obj = null;
+    var best = null, bd = 1e9, d = L.dist(Math.floor(me.x), Math.floor(me.y));
+    L.ents.forEach(function (e) {
+      if (e.dead || !(e.siegeObj || (e.fort === 'tower' && !e.mine))) return;
+      var dd = dist(me, e), reach = false;
+      for (var oy = -1; oy <= 1 && !reach; oy++) for (var ox = -1; ox <= 1 && !reach; ox++) { var i = (Math.floor(e.y) + oy) * L.w + Math.floor(e.x) + ox; if (d[i] >= 0) reach = true; }
+      if (!reach || (e.autoNoReach && e.autoNoReach > (S.Auto.clock || 0))) return;
+      if (e.siegeObj) dd *= 0.6;
+      if (dd < bd) { bd = dd; best = e; }
+    });
+    return (as._obj = best);
+  };
+
+  // ---- 密道 ----
+  var interact0 = G.interact;
+  G.interact = function (o) {
+    if (o && o.kind === 'tunnel') {
+      var L = G.L; G.me.x = o.to.x; G.me.y = o.to.y; G.me.path = null;
+      S.fx({ kind: 'ring', x: o.to.x, y: o.to.y, r: 1.5, color: '#a09070', dur: 0.6, fill: 1 });
+      G.msg('鑽過古井密道，直接摸進了城內！', '#d8c890');
+      if (L.assault && !L.assault.tunUsed) { L.assault.tunUsed = 1; drop(L, 5, '守軍發現有人從城內殺出'); }
+      return;
+    }
+    return interact0.apply(this, arguments);
+  };
+
+  // ---- 掛鉤 ----
+  var go0 = C.go;
+  C.go = function (id) {
+    var r = go0.apply(this, arguments), L = G.L;
+    if (L && L.city === id && L.assault) { pend = []; A.spawn(L); }
+    A.hud();
+    return r;
+  };
+  var cap0 = C.capture;
+  C.capture = function (id) {
+    var L = G.L;
+    if (L && L.city === id && L.assault && L.assault.morale != null && !L.assault.taken && L.assault.enemy) { try { reward(L, L.assault); } catch (e) { console.warn(e); } }
+    if (L && L.city === id && L.assault) { L.assault.taken = 1; L.assault.objs && L.assault.objs.forEach(function (e) { if (!e.dead) { e.dead = true; e.deathT = 0.3; e.xp = 0; e.noLoot = 1; e.asDone = 1; } }); }
+    var res = cap0.apply(this, arguments); A.hud(); return res;
+  };
+  var upd0 = G.update;
+  G.update = function (dt) { upd0.apply(this, arguments); A.update(dt); };
+})(window.Sango);
