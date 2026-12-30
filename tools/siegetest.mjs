@@ -31,7 +31,7 @@ await ev(() => { Sango.Conq.go('wan', 'xuchang', true); Sango.Conq.capture('wan'
 const foe = await ev(() => { const q = Sango.G.hero.conq; return Sango.Conq.ADJ.wan.map(n => q.own[n]).find(f => f !== q.fac) || Object.keys(Sango.Conq.FACTIONS).find(f => f !== q.fac); });
 ok(await ev(f => Sango.Conq.siegeHook(f, 'wan'), foe), 'siege alarm raised by ' + foe);
 await wait(1000); await shot('alarm');
-await wait(4000);
+await wait(4000); await ev(() => Sango.Siege.choose('hold')); await wait(600);
 const s1 = await ev(() => { const S = Sango, G = S.G; return { city: G.L.city, active: S.Siege.active(), foes: G.L.ents.filter(e => e.siege && !e.dead).length }; });
 ok(s1.city === 'wan' && s1.active && s1.foes >= 5, 'jumped to siege ' + JSON.stringify(s1));
 const gc = await ev(() => { const L = Sango.G.L; return { closed: L.fortGates.every(g => g.tiles.every(t => L.tiles[t] === 2)), gates: L.ents.filter(e => e.fort === 'gate' && e.mine && !e.dead).length, towers: L.ents.filter(e => e.fort === 'tower' && e.mine && !e.dead).length }; });
@@ -55,7 +55,7 @@ for (let k = 0; k < 40 && await ev(() => Sango.Siege.active()); k++) {
 ok(await ev(() => !Sango.Siege.active()) && await ev(g => Sango.G.hero.gold > g, gold0) && await ev(() => Sango.G.hero.conq.own.wan === Sango.G.hero.conq.fac), 'siege won, city kept, reward paid');
 ok(await ev(() => { const L = Sango.G.L; return L.fortGates.every(g => g.tiles.every(t => L.tiles[t] === 0)); }), 'gates reopen after victory');
 // 再來一次：主角戰死 → 失守、在別的我軍城重整
-await ev(f => { Sango.Siege._force(f, 'wan'); }, foe); await wait(800);
+await ev(f => { Sango.Siege._force(f, 'wan'); }, foe); await wait(800); await ev(() => Sango.Siege.choose('hold'));
 ok(await ev(() => Sango.Siege.active()), 'second siege started');
 await ev(() => { const G = Sango.G; G.me.hp = 0; G.me.dead = true; G.onHeroDeath = window._ohd; G.onHeroDeath(); });
 await wait(4500);

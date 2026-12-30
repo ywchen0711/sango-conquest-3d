@@ -308,6 +308,7 @@
     else if (o.kind === 'waypoint' || o.kind === 'portal') { b.add('cyl', '#6a6a74', 0, 0, 0, 1.2, .2, 1.2); b.add('cyl', o.town ? '#4a6a9a' : '#5a4a8a', 0, .2, 0, .9, .05, .9, 0, { glow: .8 }); }
     else if (o.kind === 'exit' || o.kind === 'up' || o.kind === 'sidedoor') { b.add('box', '#4a4038', 0, 0, 0, 1.4, 1.3, .4); b.add('box', '#0a0806', 0, 0, .05, .8, 1.0, .35); }
     else if (o.kind === 'npc' && o.chest) { b.add('box', o.shared ? '#4a5a8a' : '#8a6a30', 0, 0, 0, .7, .5, .5); b.add('box', '#5a5a60', 0, .5, 0, .74, .12, .54); }
+    else if (o.kind === 'sally') { b.add('cyl', '#6a3a2a', 0, 0, 0, .7, .55, .7); b.add('cyl', '#d8c8a0', 0, .55, 0, .66, .04, .66); b.add('box', '#4a3422', .45, 0, 0, .07, 1.9, .07); b.add('box', o.out ? '#5a7a8a' : '#a04030', .78, 1.35, 0, .6, .45, .04); }
     else if (o.kind === 'cauldron') { b.add('box', '#7e7a70', 0, 0, 0, .9, .35, .9); b.add('cyl', '#3a3634', 0, .35, 0, .8, .55, .8); b.add('cyl', o.cdUntil && o.cdUntil > performance.now() ? '#3a2a1e' : '#c88a2a', 0, .88, 0, .6, .05, .6, 0, o.cdUntil && o.cdUntil > performance.now() ? null : { glow: .9 }); b.add('box', '#4a3422', -.5, .3, 0, .08, 1.1, .08); b.add('box', '#4a3422', .5, .3, 0, .08, 1.1, .08); b.add('box', '#4a3422', 0, 1.35, 0, 1.1, .08, .08); }
     else return null;
     var g = b.build(); g.traverse(function (m) { if (m.isInstancedMesh) { m.castShadow = true; m.receiveShadow = true; } });

@@ -65,7 +65,7 @@
     });
     // 單位：血條、名字、泡泡、狀態
     L.ents.forEach(function (e) {
-      if (e.dead || e.kind === 'trap' || !inView(e)) return;
+      if (e.dead || e.kind === 'trap' || !inView(e) || (W3.hidden && W3.hidden(e))) return;
       var X = sx(e.x), Y = sy(e.y) - (e._rz3 != null ? e._rz3 : S.Relief.zAt(L, e.x, e.y)) * E * k * CS, sc = e.scale || 1;
       var top = Y - FH * sc * (e.fort === 'gate' ? 2.4 : e.fort ? 1.9 : e.sprite === 'cavalry' || e.sprite === 'heavycav' || e.sprite === 'horsearcher' || e.sprite === 'elephant' ? 1.25 : 1);
       if (e.kind === 'mon' && S.Events) S.Events.drawAura(g, e, X, Y, T, px, sc, G.time || 0);
@@ -144,7 +144,7 @@
     for (var y = 0; y < L.h; y++) for (var x = 0; x < L.w; x++) { var i = y * L.w + x; if (!L.seen[i]) continue; g.fillStyle = S.Relief.miniColor(L, i); g.fillRect(X0 + x * s, Y0 + y * s, s, s); }
     L.objs.forEach(function (o) { if (!L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]) return; g.fillStyle = o.kind === 'road' ? '#f0d080' : o.kind === 'shrine' ? '#60ff90' : '#c08040'; g.fillRect(X0 + o.x * s - s, Y0 + o.y * s - s, s * 2, s * 2); });
     L.ents.forEach(function (e) {
-      if (e.dead || e.kind === 'trap' || !L.seen[Math.floor(e.y) * L.w + Math.floor(e.x)]) return;
+      if (e.dead || e.kind === 'trap' || !L.seen[Math.floor(e.y) * L.w + Math.floor(e.x)] || (W3.hidden && W3.hidden(e))) return;
       if (e.kind === 'mon' && S.dist(e, G.me) > 10 && !e.fort) return;
       g.fillStyle = e === G.me ? '#ffffff' : e.side === 0 ? '#40d060' : e.boss || e.unique ? '#d8a040' : '#e03030';
       g.fillRect(X0 + e.x * s - s / 2, Y0 + e.y * s - s / 2, Math.max(2, s), Math.max(2, s));

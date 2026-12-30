@@ -119,7 +119,7 @@
         hold(w); e.atkAnim = 0.5; e.atkKind = 'cast'; e.castColor = '#d0b060';
         G.later(w, function () {
           if (e.dead) return;
-          var own = C && G.hero && G.hero.conq ? G.hero.conq.own[L.city] : null, n = 3;
+          var own = e.depOwner || (C && G.hero && G.hero.conq ? G.hero.conq.own[L.city] : null), n = 3;
           for (var q = 0; q < n; q++) { var a = q / n * Math.PI * 2, x = e.x + Math.cos(a) * 1.6, y = e.y + Math.sin(a) * 1.6; if (L.solid(x, y)) continue;
             var ty2 = O && O.soldier && own ? O.soldier(own) : 'brigand'; if (!S.MONSTERS[ty2]) ty2 = 'brigand';
             var s = S.spawnMonster(L, ty2, x, y, { mlvl: L.mlvl }); if (s) { s.awake = true; s.guardOf = e; } }
@@ -131,7 +131,7 @@
   }
 
   // ---- 每幀：敵將放招、衝刺、跳躍；預警計時 ----
-  function isGen(e) { return !e.dead && e.kind === 'mon' && (e.cityBoss || e.deputy) && e.side !== 0; }
+  function isGen(e) { return !e.dead && e.kind === 'mon' && (e.cityBoss || e.deputy || e.siegeGen) && e.side !== 0; }
   function genName(e) { var n = (e.name || '').split('・'); return n[n.length - 1]; }
   function update(L, dt) {
     var me = G.me;
@@ -159,7 +159,7 @@
     if (!me || me.dead || !L.city) return;
     L.ents.forEach(function (e) {
       if (!isGen(e) || !e.awake || e.sgHold > 0 || e.sgDash || e.sgLeap || (e.has && e.has('stun'))) return;
-      if (e.sgCd == null) { e.sgCd = e.cityBoss ? 3.5 : 6; var nm = genName(e), own = G.hero.conq ? G.hero.conq.own[L.city] : null; e.sgMoves = Gn.movesOf(nm, e.cityBoss && own && C.facOf(own).lord === nm); e.sgGuard = 0; }
+      if (e.sgCd == null) { e.sgCd = e.cityBoss ? 3.5 : 6; var nm = genName(e), own = G.hero.conq ? G.hero.conq.own[L.city] : null; e.sgMoves = Gn.movesOf(nm, (e.cityBoss && own && C.facOf(own).lord === nm) || e.siegeGen === 'lord'); e.sgGuard = 0; }
       e.sgCd -= dt;
       var d = dist(e, me); if (e.sgCd > 0 || d > 11) return;
       var opts = e.sgMoves.filter(function (m) { return m !== 'guard' || (e.sgGuard < 2 && e.hp < e.maxHp * 0.75); });
@@ -168,7 +168,7 @@
       var mk = opts[Math.floor(Math.random() * opts.length)];
       if (mk === 'guard') e.sgGuard++;
       cast(L, e, mk, me);
-      e.sgCd = (e.cityBoss ? rnd(6, 8.5) : rnd(9, 12)) * (e.hp < e.maxHp * 0.5 ? 0.75 : 1);
+      e.sgCd = (e.cityBoss || e.siegeGen === 'main' || e.siegeGen === 'lord' ? rnd(5.5, 8) : e.siegeGen ? rnd(7, 9.5) : rnd(9, 12)) * (e.hp < e.maxHp * 0.5 ? 0.75 : 1);
     });
     // 收服的武將：在我軍陣中放招
     L.ents.forEach(function (e) {

@@ -454,7 +454,7 @@
     L.defense = null;
   }
   function spawnRam(L) {
-    var info = S.Siege.info(); if (!info) return;
+    var info = S.Siege.info(); if (!info || info.mode !== 'hold') return;   // 出城迎戰沒有衝車；還沒選之前也不推
     var g0 = L.gates[info.src] || L.gates[Object.keys(L.gates)[0]]; if (!g0) return;
     var def = Object.assign({}, S.MONSTERS.fort_tower, { name: '衝車', sprite: 'fcata', ai: 'melee' });
     var e = S.spawnMonster(L, 'fort_tower', g0.x + 0.5, g0.y + 0.5, { mlvl: L.mlvl, def: def }); if (!e) return;

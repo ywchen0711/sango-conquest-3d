@@ -347,7 +347,7 @@
       pose(rec, e, now);
       var tint = e.flash > 0 ? 1 : 0;
       if (tint !== rec.tint) { rec.tint = tint; f.traverse(function (o) { if (o.isMesh && o.material && o.material.emissive) { if (tint) { o.userData.m0 = o.userData.m0 || o.material; o.material = o.userData.m0.clone(); o.material.emissive = new T.Color('#a03020'); o.material.emissiveIntensity = .7; } else if (o.userData.m0) { o.material = o.userData.m0; } } }); }
-      f.visible = !(e.mAlpha != null && e.mAlpha < .3);
+      f.visible = !(e.mAlpha != null && e.mAlpha < .3) && !W3.hidden(e);
     });
     figs.forEach(function (rec, e) {
       if (seenE.has(e) && !rec.dying) return;
@@ -425,6 +425,8 @@
       if (c.t > 1.1) c.m.scale.setScalar(Math.max(.01, 1 - (c.t - 1.1) / .5));
       if (c.t > 1.6) { scene.remove(c.m); return false; } return true;
     });
+    fogUpdate(L, me, dt);
+    FOG.pt -= dt; if (FOG.pt <= 0) { FOG.pt = 0.5; fogPatchAll(scene); }
     R.render(scene, cam);
     // 主角被城牆、山擋住時：被擋住的部分畫成半透明的剪影
     var hr = figs.get(me);
@@ -440,6 +442,63 @@
     }
     return true;
   };
+  // ---- 戰爭迷霧：地形與建築依「看得到／探索過／沒去過」變亮、變灰、變暗；看不到的敵軍藏起來 ----
+  // 視野：主角（有視線遮擋）、我軍武將與召喚物、我軍箭樓與城門；自己的城池城內永遠看得到。
+  var FOG = { tex: { value: null }, size: { value: null }, on: { value: 1 }, L: null, t: 0, pt: 0 };
+  function fogPatch(m) {
+    if (!m || m.userData.fogP || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return;
+    m.userData.fogP = 1;
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uFogTex = FOG.tex; sh.uniforms.uFogSize = FOG.size; sh.uniforms.uFogOn = FOG.on;
+      sh.vertexShader = 'varying vec3 vFogW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vec4 fogWP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n  fogWP = instanceMatrix * fogWP;\n#endif\n  fogWP = modelMatrix * fogWP; vFogW = fogWP.xyz;');
+      sh.fragmentShader = 'uniform sampler2D uFogTex; uniform vec2 uFogSize; uniform float uFogOn; varying vec3 vFogW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  { float fk = mix(1.0, texture2D(uFogTex, vFogW.xz / uFogSize).r, uFogOn); vec3 fg = vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))); gl_FragColor.rgb = mix(fg * .6, gl_FragColor.rgb, smoothstep(.45, .95, fk)) * (.1 + .9 * fk); }');
+    };
+    m.customProgramCacheKey = function () { return 'fog1'; };
+    m.needsUpdate = true;
+  }
+  function fogPatchAll(root) { root.traverse(function (o) { if (o.material) { if (Array.isArray(o.material)) o.material.forEach(fogPatch); else fogPatch(o.material); } }); }
+  function fogLevel(L) {
+    var W = L.w, H = L.h, data = new Uint8Array(W * H * 4);
+    if (FOG.tex.value) FOG.tex.value.dispose();
+    var tex = new T.DataTexture(data, W, H, T.RGBAFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
+    FOG.tex.value = tex; FOG.size.value = new T.Vector2(W, H); FOG.data = data; FOG.vis = new Float32Array(W * H); FOG.L = L; FOG.t = 0;
+  }
+  function fogOff(L) { return !L || L.town || (S.W3.fogOff && S.W3.fogOff()); }
+  function fogUpdate(L, me, dt) {
+    if (FOG.L !== L) fogLevel(L);
+    FOG.on.value = fogOff(L) ? 0 : 1;
+    FOG.t -= dt; if (FOG.t > 0) return; FOG.t = 0.1;
+    var W = L.w, H = L.h, vis = FOG.vis, d = FOG.data, seen = L.seen; vis.fill(0);
+    function src(x, y, r, los) {
+      var cx = Math.floor(x), cy = Math.floor(y), R = Math.ceil(r);
+      for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
+        var tx = cx + dx, ty = cy + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
+        var dd = Math.hypot(dx, dy); if (dd > r) continue;
+        var i = ty * W + tx, v = Math.min(1, (r - dd) / 2.5); if (v <= vis[i]) continue;
+        if (los && dd > 1.5 && !L.los(x, y, tx + .5, ty + .5) && L.tiles[i] !== 2) continue;
+        vis[i] = v; seen[i] = 1;
+      }
+    }
+    var C = S.Conq, q = C && G.hero && G.hero.conq;
+    if (q && L.city && q.own[L.city] === q.fac) {                       // 自己的城：城內都看得到
+      var cx0 = Math.floor(W / 2), cy0 = Math.floor(H / 2);
+      for (var y = cy0 - 8; y <= cy0 + 8; y++) for (var x = cx0 - 8; x <= cx0 + 8; x++) { var j = y * W + x; vis[j] = 1; seen[j] = 1; }
+    }
+    src(me.x, me.y, L.outdoor ? 12 : 10, true);
+    L.ents.forEach(function (e) {
+      if (e.dead || e === me) return;
+      if (e.side === 0 && e.kind === 'minion') src(e.x, e.y, 6);
+      else if (e.fort && e.mine) src(e.x, e.y, e.fort === 'gate' ? 6 : 9);
+    });
+    for (var k = 0; k < W * H; k++) { var v = seen[k] ? .42 + .58 * vis[k] : .07; d[k * 4] = Math.round(v * 255); }
+    FOG.tex.value.needsUpdate = true;
+  }
+  // 迷霧裡的格子（給 2D 疊圖、滑鼠選怪用）：1 = 看得到
+  W3.visAt = function (x, y) {
+    var L = G.L; if (!FOG.vis || FOG.L !== L || fogOff(L)) return 1;
+    var i = Math.floor(y) * L.w + Math.floor(x); return FOG.vis[i] || 0;
+  };
+  W3.hidden = function (e) { return e !== G.me && e.side !== 0 && !e.fort && !e.siegeObj && W3.visAt(e.x, e.y) < .3; };
   W3.chips = function (x, y, color, n, pow) {
     if (!scene || !cur) return;
     chipGeo = chipGeo || new T.BoxGeometry(.16, .1, .16);

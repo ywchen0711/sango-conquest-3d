@@ -20,7 +20,7 @@ await wait(1200);
 await ev(() => { Sango.Conq.go('wan', 'xuchang', true); Sango.Conq.capture('wan'); Sango.Siege._reset(); Sango.Conq.go('xuchang'); }); await wait(500);
 const foe = await ev(() => { const q = Sango.G.hero.conq; return Sango.Conq.ADJ.wan.map(n => q.own[n]).find(f => f !== q.fac) || Object.keys(Sango.Conq.FACTIONS).find(f => f !== q.fac); });
 await ev(f => Sango.Conq.siegeHook(f, 'wan'), foe);
-await wait(5500);
+await wait(5500); await ev(() => Sango.Siege.choose('hold'));
 const s1 = await ev(() => { const G = Sango.G, L = G.L; G.me.maxHp = G.me.hp = 1e9; return { active: Sango.Siege.active(), pots: L.objs.filter(o => o.kind === 'cauldron').length }; });
 ok(s1.active && s1.pots >= 3, 'defense: cauldrons placed ' + JSON.stringify(s1));
 // 等衝車
