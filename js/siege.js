@@ -38,6 +38,7 @@
 
   // ---- 守城戰 ----
   Sg.active = function () { return !!cur; };
+  Sg.info = function () { return cur ? { src: cur.src, fac: cur.fac, L: cur.L, ents: cur.ents } : null; };
   Sg.pending = function () { return pending; };
   C.siegeHook = function (f, tgt) {
     var h = G.hero, q = C.ensure(h);
@@ -72,6 +73,7 @@
   }
   function alive() { return cur ? cur.ents.filter(function (e) { return !e.dead; }) : []; }
   Sg.target = function (me) {
+    var ram = cur && cur.L.ents.filter(function (e) { return e.ramer && !e.dead && Math.hypot(e.x - me.x, e.y - me.y) < 30; })[0]; if (ram) return ram;   // 衝車優先
     var best = null, bd = 1e9, L = G.L;
     alive().forEach(function (e) { var i = Math.floor(e.y) * L.w + Math.floor(e.x); if (L.reach && L.reach[i] < 0 && !inside(L, e)) return; var d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } });
     return best;

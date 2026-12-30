@@ -433,9 +433,78 @@
     return (as._obj = best);
   };
 
+  // ---- 守城戰追加：衝車、熱油鍋 ----
+  var defOn = false;
+  function defStart(L) {
+    var info = S.Siege.info(); L.defense = { ramT: 15, rams: 0, pots: [] };
+    var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2);
+    (L.fortGates || []).forEach(function (g) {
+      if (!g.mine) return;
+      var dx = Math.sign(g.x - cx - 0.5), dy = Math.sign(g.y - cy - 0.5), px = cx + 0.5 + dx * 5.5 + (dx ? 0 : 2), py = cy + 0.5 + dy * 5.5 + (dy ? 0 : 2);
+      if (L.solid(px, py)) return;
+      var o = { kind: 'cauldron', name: '熱油鍋（' + ({ n: '北', s: '南', w: '西', e: '東' })[g.side] + '門）', x: px, y: py, gate: g, cdUntil: 0 };
+      L.objs.push(o); L.defense.pots.push(o);
+    });
+    G.msg('城頭備有熱油鍋：點一下就往城門外潑熱油（30 秒一次）。敵軍會推衝車撞門，優先打掉衝車！', '#f0c080');
+  }
+  function defEnd(L) {
+    if (!L || !L.defense) return;
+    L.objs = L.objs.filter(function (o) { return o.kind !== 'cauldron'; });
+    L.ents.forEach(function (e) { if (e.siegeObj === 'ram' && !e.dead) { e.dead = true; e.deathT = 0.3; e.noLoot = 1; e.xp = 0; } });
+    L.defense = null;
+  }
+  function spawnRam(L) {
+    var info = S.Siege.info(); if (!info) return;
+    var g0 = L.gates[info.src] || L.gates[Object.keys(L.gates)[0]]; if (!g0) return;
+    var def = Object.assign({}, S.MONSTERS.fort_tower, { name: '衝車', sprite: 'fcata', ai: 'melee' });
+    var e = S.spawnMonster(L, 'fort_tower', g0.x + 0.5, g0.y + 0.5, { mlvl: L.mlvl, def: def }); if (!e) return;
+    var D = S.DIFFS[L.diff || 0];
+    e.maxHp = e.hp = S.monHp(L.mlvl) * D.hp * 7; e.dmg = S.monDmg(L.mlvl) * D.dmg * 5; e.siegeObj = 'ram'; e.ramer = 1; e.speed = 0; e.ramSpeed = 1.3; e.cd = 99; e.tag = '衝車'; e.name = C.facName(info.fac) + '衝車';
+    e.res = { fire: -50, cold: 40, light: 30, poison: 100, magic: 10, phys: 20 };
+    var best = null, bd = 1e9; (L.fortGates || []).forEach(function (g) { if (g.mine && !g.broken && g.df) { var v = g.df[Math.floor(e.y) * L.w + Math.floor(e.x)]; if (v >= 0 && v < bd) { bd = v; best = g; } } });
+    e.ramGate = best; L.defense.rams++;
+    G.msg('敵軍推來了衝車！快去打掉它，不然城門撐不久', '#ff8060'); S.text(e, '衝車！', '#ff8040', 1);
+  }
+  function ramStep(L, e, dt) {
+    var g = e.ramGate; if (!g || g.broken || !g.ent || g.ent.dead) { e.cd = 99; return; }
+    e.cd = 99; var d = Math.hypot(g.x - e.x, g.y - e.y);
+    if (d < 1.7) {
+      e.gcd = (e.gcd || 1) - dt; if (e.gcd > 0) return; e.gcd = 2.4;
+      var ge = g.ent, dmg = e.dmg * (0.85 + Math.random() * 0.3); ge.hp -= dmg; ge.flash = 0.15; S.text(ge, '轟 ' + Math.round(dmg), '#e0a060');
+      S.fx({ kind: 'ring', x: g.x, y: g.y, r: 1.2, color: '#a08060', dur: 0.3 });
+      if (ge.hp <= 0) { S.Fort.breakGate(L, g); G.msg('衝車撞破了' + (ge.tag || '城門') + '！', '#ff6040'); }
+      return;
+    }
+    var f = g.df, w = L.w, x = Math.floor(e.x), y = Math.floor(e.y), cur = f[y * w + x], bx = -1, by = -1;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { var v = f[(y + o[1]) * w + x + o[0]]; if (v >= 0 && (cur < 0 || v < cur)) { cur = v; bx = x + o[0]; by = y + o[1]; } });
+    var tx = bx < 0 ? g.x : bx + 0.5, ty = by < 0 ? g.y : by + 0.5, dx = tx - e.x, dy = ty - e.y, dd = Math.hypot(dx, dy) || 1, sp = e.ramSpeed * dt;
+    var nx = e.x + dx / dd * Math.min(sp, dd), ny = e.y + dy / dd * Math.min(sp, dd); if (!L.solid(nx, ny)) { e.x = nx; e.y = ny; e.facing = dx > 0 ? 1 : -1; }
+  }
+  A.defUpdate = function (dt) {
+    var L = G.L, on = !!(S.Siege && S.Siege.active() && S.Siege.info() && S.Siege.info().L === L);
+    if (on && !defOn) defStart(L); if (!on && defOn) defEnd(S._defL); defOn = on; S._defL = on ? L : S._defL;
+    if (!on || !L.defense) return;
+    var df = L.defense;
+    df.ramT -= dt; if (df.ramT <= 0 && df.rams < 3) { df.ramT = 40; spawnRam(L); }
+    L.ents.forEach(function (e) { if (e.ramer && !e.dead) ramStep(L, e, dt); });
+  };
+  function pourOil(L, o) {
+    var now = performance.now();
+    if (o.cdUntil > now) { G.msg(o.name + ' 還在加熱（' + Math.ceil((o.cdUntil - now) / 1000) + ' 秒）', '#c0a080'); return; }
+    o.cdUntil = now + 30000;
+    var g = o.gate, cx = Math.floor(L.w / 2) + 0.5, cy = Math.floor(L.h / 2) + 0.5, dx = Math.sign(g.x - cx), dy = Math.sign(g.y - cy), x = g.x + dx * 1.2, y = g.y + dy * 1.2;
+    var D = S.DIFFS[L.diff || 0], dm = S.monDmg(L.mlvl) * D.dmg * 7;
+    S.fx({ kind: 'ring', x: x, y: y, r: 3, color: '#d8902a', dur: 0.6, fill: 1 });
+    HZ.x = x; HZ.y = y; HZ.lvl = L.mlvl;
+    L.ents.forEach(function (e) { if (e.kind === 'mon' && !e.dead && e.side !== 0 && !e.mine && Math.hypot(e.x - x, e.y - y) < 3) S.hit(HZ, e, { fire: dm }, {}); });
+    G.msg('熱油傾瀉而下！', '#ffb050');
+  }
+  A.pourOil = pourOil;
+
   // ---- 密道 ----
   var interact0 = G.interact;
   G.interact = function (o) {
+    if (o && o.kind === 'cauldron') { pourOil(G.L, o); return; }
     if (o && o.kind === 'tunnel') {
       var L = G.L; G.me.x = o.to.x; G.me.y = o.to.y; G.me.path = null;
       S.fx({ kind: 'ring', x: o.to.x, y: o.to.y, r: 1.5, color: '#a09070', dur: 0.6, fill: 1 });
@@ -462,5 +531,5 @@
     var res = cap0.apply(this, arguments); A.hud(); return res;
   };
   var upd0 = G.update;
-  G.update = function (dt) { upd0.apply(this, arguments); A.update(dt); };
+  G.update = function (dt) { upd0.apply(this, arguments); A.update(dt); try { A.defUpdate(dt); } catch (e) { console.warn(e); } };
 })(window.Sango);

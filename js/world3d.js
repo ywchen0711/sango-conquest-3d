@@ -183,7 +183,7 @@
     }
     return L3.objModel(o);
   }
-  function objKey(o) { return o.kind + '|' + (o.open ? 1 : 0) + (o.used ? 1 : 0); }
+  function objKey(o) { return o.kind + '|' + (o.open ? 1 : 0) + (o.used ? 1 : 0) + (o.kind === 'cauldron' && o.cdUntil > performance.now() ? 'h' : ''); }
 
   // ─── 單位 ───
   function entFig(e) {

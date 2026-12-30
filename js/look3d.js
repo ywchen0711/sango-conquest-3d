@@ -308,6 +308,7 @@
     else if (o.kind === 'waypoint' || o.kind === 'portal') { b.add('cyl', '#6a6a74', 0, 0, 0, 1.2, .2, 1.2); b.add('cyl', o.town ? '#4a6a9a' : '#5a4a8a', 0, .2, 0, .9, .05, .9, 0, { glow: .8 }); }
     else if (o.kind === 'exit' || o.kind === 'up' || o.kind === 'sidedoor') { b.add('box', '#4a4038', 0, 0, 0, 1.4, 1.3, .4); b.add('box', '#0a0806', 0, 0, .05, .8, 1.0, .35); }
     else if (o.kind === 'npc' && o.chest) { b.add('box', o.shared ? '#4a5a8a' : '#8a6a30', 0, 0, 0, .7, .5, .5); b.add('box', '#5a5a60', 0, .5, 0, .74, .12, .54); }
+    else if (o.kind === 'cauldron') { b.add('box', '#7e7a70', 0, 0, 0, .9, .35, .9); b.add('cyl', '#3a3634', 0, .35, 0, .8, .55, .8); b.add('cyl', o.cdUntil && o.cdUntil > performance.now() ? '#3a2a1e' : '#c88a2a', 0, .88, 0, .6, .05, .6, 0, o.cdUntil && o.cdUntil > performance.now() ? null : { glow: .9 }); b.add('box', '#4a3422', -.5, .3, 0, .08, 1.1, .08); b.add('box', '#4a3422', .5, .3, 0, .08, 1.1, .08); b.add('box', '#4a3422', 0, 1.35, 0, 1.1, .08, .08); }
     else return null;
     var g = b.build(); g.traverse(function (m) { if (m.isInstancedMesh) { m.castShadow = true; m.receiveShadow = true; } });
     return g;
@@ -335,6 +336,11 @@
       b.add('cyl', '#4a3422', 0, .5, 0, .1, 4.2, .1); b.add('sph', '#c8a040', 0, 4.7, 0, .22, .22, .22, 0, { metal: 1 });
       b.add('box', opt.flag || '#8a3030', .62, 3.4, 0, 1.15, 1.6, .04); b.add('box', '#d8c8a0', .62, 3.4, .03, .5, .5, .02);
       b.add('box', '#3a2a1e', .62, 4.24, 0, 1.25, .08, .06);
+    } else if (kind === 'ram') {      // 衝車：四輪木車、斜頂、吊著一根大木
+      b.add('box', wood, 0, .35, 0, 1.3, .2, 2.4);
+      [-1, 1].forEach(function (s) { [-.8, .8].forEach(function (z) { b.add('cyl', '#3a2a1e', s * .7, .1, z, .5, .12, .5); }); });
+      [-1, 1].forEach(function (s) { b.add('box', '#5a3e28', s * .55, .55, 0, .1, 1.2, 2.2); });
+      b.add('prism', '#6a4a30', 0, 1.75, 0, 1.6, .7, 2.6); b.add('box', '#7a5a3a', 0, .95, .35, .32, .32, 2.6); b.add('box', '#8a8a8a', 0, .95, 1.7, .4, .4, .2);
     } else if (kind === 'granary') {  // 糧倉：圓倉、茅草頂、穀袋
       b.add('cyl', '#8a6a44', 0, 0, 0, 1.6, 1.4, 1.6); b.add('cyl', '#6a4a2c', 0, .5, 0, 1.64, .1, 1.64); b.add('cone', '#a8905a', 0, 1.4, 0, 2.1, 1.1, 2.1);
       b.add('box', '#3a2a1e', 0, .1, .8, .5, .8, .04);
