@@ -16,9 +16,9 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 倉庫 / 共用寶箱的快速賣出。node tools/stashselltest.mjs [截圖資料夾]
 page.on('dialog', d => d.accept());
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); Sango.storeDel('abyss-shared'); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); Sango.storeDel('abyss-shared'); });
 await page.reload(); await wait(500);
-await page.click('[data-new="0"]'); await wait(300);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(300);
 await page.click('[data-cls="berserker"]'); await wait(600);
 const fill = () => page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, L = [];
   for (let i = 0; i < 6; i++) L.push(S.makeItem(30, 'normal', { slot: 'helm', plain: 1 }));

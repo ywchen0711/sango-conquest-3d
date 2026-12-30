@@ -16,9 +16,9 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 await page.goto('http://local.test/'); await wait(500);
 await page.goto('http://local.test/'); await wait(500);
 // 死亡迷宮
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="guardian"]'); await wait(500);
 await page.evaluate(() => { const G = Sango.G; window._heal0 = setInterval(() => { if (G.L && G.L.maze && G.me) { G.me.hp = G.me.maxHp; } }, 50); G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; }; });
 const g0 = await page.evaluate(() => { const S = Sango, G = S.G; return { gate: G.town.objs.some(o => o.kind === 'mazegate'), und: Object.keys(S.MONSTERS).filter(k => S.MONSTERS[k].undead).length, pool: S.Maze.pool(100).length }; });

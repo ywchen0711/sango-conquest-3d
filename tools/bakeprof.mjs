@@ -15,9 +15,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // node tools/perfprobe.mjs [秒數/場景] [職業]
 // 換地圖時烘焙地圖的 CPU 剖析
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="necro"]'); await wait(600);
 const cdp = await page.createCDPSession(); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
 await cdp.send('Profiler.start');

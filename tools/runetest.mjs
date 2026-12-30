@@ -13,8 +13,8 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
 // 資料：30 符石、100 個符文之語，配方不重複
 const d = await page.evaluate(() => { const S = Sango; const sig = {}; S.RUNEWORDS.forEach(w => { const k = w.type.replace(/melee|ranged|caster/, 'weapon') + w.n + ':' + w.runes.join(','); sig[k] = (sig[k] || 0) + 1; });
   return { runes: S.RUNES.length, rw: S.RUNEWORDS.length, dup: Object.values(sig).filter(x => x > 1).length, names: new Set(S.RUNEWORDS.map(w => w.name)).size }; });

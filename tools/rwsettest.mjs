@@ -16,9 +16,9 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 符文之語、套裝加強：配方不變、數值變強、新能力 (省力/迅捷心法/雙發/護體罡氣) 能用、舊存檔升級
 const oldRunes = process.argv[3] ? fs.readFileSync(process.argv[3], 'utf8') : null;
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(500);
-await page.click('[data-new="0"]'); await wait(300);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(300);
 await page.click('[data-cls="berserker"]'); await wait(600);
 await page.evaluate(() => Sango.G.goFloor(1, 0)); await wait(300);
 if (oldRunes) {
@@ -77,8 +77,8 @@ const up = await page.evaluate(() => { const S = Sango, W = S.RUNEWORDS.find(w =
   const it = S.makeItem(50, 'normal', { slot: 'armor', plain: 1 }); it.sockets = 4; it.runes = []; it.aff = []; W.runes.forEach(ri => S.socketRune(it, S.makeRune(ri)));
   it.aff = it.aff.filter(a => a.g !== 'rw').concat([{ k: 'life', v: 5, g: 'rw' }]); it.lg = { fx: [], rules: [], cond: [] }; delete it.rwv; it.aff.forEach(a => delete a.res);
   const st = S.makeSetItem(40, { set: 'redcliff', piece: 1 }); delete st.setv; st.aff = st.aff.filter(a => a.k !== 'life'); const v0 = st.aff[0].v;
-  localStorage.setItem('abyss-slot-9', JSON.stringify({ hero: { inv: [it, st] } }));
-  const L = S.loadSlot(9); localStorage.removeItem('abyss-slot-9'); const a = L.hero.inv[0], b = L.hero.inv[1];
+  localStorage.setItem('sgcq3d-slot-9', JSON.stringify({ hero: { inv: [it, st] } }));
+  const L = S.loadSlot(9); localStorage.removeItem('sgcq3d-slot-9'); const a = L.hero.inv[0], b = L.hero.inv[1];
   return { rwAff: a.aff.filter(x => x.g === 'rw').length, rwFx: a.lg.fx.length, rwv: a.rwv, set: b.aff[0].v / v0, common: b.aff.length }; });
 ok(up.rwv === 2 && up.rwAff >= 4 && up.rwFx >= 2, '舊符文之語升級：' + up.rwAff + ' 條屬性、' + up.rwFx + ' 個特效');
 ok(up.set > 1.5 && up.common === 3, '舊套裝升級：數值 ×' + up.set.toFixed(2) + '，共 ' + up.common + ' 條');

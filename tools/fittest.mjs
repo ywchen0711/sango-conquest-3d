@@ -15,9 +15,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 背包 / 倉庫：依職業篩選裝備、說明裡的「適合」。node tools/fittest.mjs [截圖資料夾]
 await page.goto('http://local.test/'); await wait(500);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(500);
-await page.click('[data-new="0"]'); await wait(300);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(300);
 await page.click('[data-cls="ranger"]'); await wait(600);
 const r = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, out = {};
   const mk = (slot, kind, aff) => { const it = S.makeItem(30, 'magic', { slot, kind, plain: 1 }); it.aff = aff; return it; };

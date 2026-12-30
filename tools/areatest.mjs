@@ -16,9 +16,9 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 await page.goto('http://local.test/'); await wait(500);
 // 區域、洞穴、傳送點：node tools/areatest.mjs [截圖資料夾]
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="guardian"]'); await wait(500);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="guardian"]'); await wait(500);
 const r = await page.evaluate(() => {
   const S = Sango, G = S.G, out = {};
   G.goFloor(3, 0); out.zone = G.L.floor; out.outdoor = !!G.L.outdoor; const out1 = G.L;
@@ -40,7 +40,7 @@ await page.evaluate(() => { const G = Sango.G; G.interact(G.L.objs.find(o => o.k
 ok(await page.$$eval('[data-wp]', l => l.length) >= 2, 'waypoint panel lists activated waypoints');
 if (shots) await page.screenshot({ path: path.join(shots, 'area-wp.png') });
 // 舊存檔：wp 數字 → 傳送點清單
-const mig = await page.evaluate(() => { localStorage.setItem('abyss-slot-1', JSON.stringify(Object.assign(Sango.G.hero, { wps: undefined, wp: [12, 0, 0], _st: undefined }))); return true; });
+const mig = await page.evaluate(() => { localStorage.setItem('sgcq3d-slot-1', JSON.stringify(Object.assign(Sango.G.hero, { wps: undefined, wp: [12, 0, 0], _st: undefined }))); return true; });
 await page.evaluate(() => Sango.G.goFloor(4, 0)); await wait(300);
 if (shots) await page.screenshot({ path: path.join(shots, 'area-dungeon.png') });
 ok(!errs.length, 'no page errors ' + errs.slice(0, 3));

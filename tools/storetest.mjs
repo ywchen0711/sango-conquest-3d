@@ -16,18 +16,18 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 存檔搬到 IndexedDB：舊的 localStorage 存檔自動搬家、刪掉；存超過 5MB 也存得下；重新整理還在
 await page.goto('http://local.test/'); await wait(600);
 // 先做一個角色，再把它「變回」舊版 localStorage 存檔
-await page.click('[data-new="0"]'); await wait(300); await page.click('[data-cls="ranger"]'); await wait(600);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(300); await page.click('[data-cls="ranger"]'); await wait(600);
 await page.evaluate(() => { const G = Sango.G; G.hero.name = '搬家測試'; G.save(); });
 await wait(300);
-await page.evaluate(async () => { const v = Sango.storeGet('abyss-slot-0'); Sango.storeDel('abyss-slot-0'); await new Promise(r => setTimeout(r, 200)); localStorage.setItem('abyss-slot-3', v); });
+await page.evaluate(async () => { const v = Sango.storeGet('sgcq3d-slot-0'); Sango.storeDel('sgcq3d-slot-0'); await new Promise(r => setTimeout(r, 200)); localStorage.setItem('sgcq3d-slot-3', v); });
 await page.reload(); await wait(900);
-const m = await page.evaluate(() => ({ ls: localStorage.getItem('abyss-slot-3'), title: document.querySelector('#title-body').innerText.includes('搬家測試'), hint: document.querySelector('.storehint').innerText }));
+const m = await page.evaluate(() => ({ ls: localStorage.getItem('sgcq3d-slot-3'), title: document.querySelector('#title-body').innerText.includes('搬家測試'), hint: document.querySelector('.storehint').innerText }));
 ok(m.ls === null && m.title, '舊存檔搬到 IndexedDB、localStorage 清掉了；標題畫面看得到');
 ok(m.hint.includes('IndexedDB'), m.hint);
 // 塞一個 8MB 的倉庫 (localStorage 放不下)
 await page.click('[data-load="3"]'); await wait(800);
 const big = await page.evaluate(() => { const S = Sango, G = S.G; G.hero.stash = []; for (let i = 0; i < 2000; i++) { const it = S.makeItem(60, 'rare', {}); it.pad = 'x'.repeat(2000); G.hero.stash.push(it); }
-  G.save(); return Math.round(S.storeGet('abyss-slot-3').length * 2 / 1048576); });
+  G.save(); return Math.round(S.storeGet('sgcq3d-slot-3').length * 2 / 1048576); });
 await wait(1500);
 await page.reload(); await wait(1500);
 const back = await page.evaluate(() => { const d = Sango.loadSlot(3); return d && d.stash.length; });

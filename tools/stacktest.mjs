@@ -13,9 +13,9 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); localStorage.removeItem('abyss-shared'); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); localStorage.removeItem('abyss-shared'); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
 const cap = await page.evaluate(() => ({ inv: Sango.G.api.INV_MAX, st: Sango.G.api.STASH_MAX }));
 ok(cap.inv === 200 && cap.st === 2000, 'capacity x5 ' + JSON.stringify(cap));
 // 撿 3 顆同樣符石 + 2 顆別的 + 2 瓶同種稀有藥水

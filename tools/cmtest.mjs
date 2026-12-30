@@ -19,9 +19,9 @@ const WANT = { berserker: ['血怒'], guardian: ['反震', '不動如山'], rang
   assassin: ['絕命', '背刺'], beastmaster: ['化身・熊', '化身・狼'], monk: ['化勁', '百裂拳'], lancer: ['無雙', '踐踏'], engineer: ['過熱爆發', '臨界'], qinshi: ['合拍', '終曲'], jianxian: ['萬劍歸宗'] };
 const SECS = +(process.argv[2] || 120);
 for (const cls of Object.keys(WANT)) {
-  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
   await page.reload(); await wait(400);
-  await page.click('[data-new="0"]'); await wait(200);
+  await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200);
   await page.click('[data-cls="' + cls + '"]'); await wait(400);
   const r = await page.evaluate((secs) => { const S = Sango, G = S.G, seen = {}, h = G.hero;
     const t0 = S.text; S.text = function (e, txt) { seen[txt] = (seen[txt] || 0) + 1; return t0.apply(this, arguments); };

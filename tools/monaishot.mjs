@@ -16,8 +16,8 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 // 怪物行為截圖：node tools/monaishot.mjs 資料夾 [怪,怪,...]
 const dir = process.argv[2], TYPES = (process.argv[3] || 'bear,fireTiger,iceWitch,xbowman,scorpion,warElephant').split(',');
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="guardian"]'); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); }); await page.reload(); await wait(400);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="guardian"]'); await wait(400);
 await page.evaluate((types) => { const S = Sango, G = S.G, h = G.hero; while (h.lvl < 20) S.gainXp(S.xpNeed(h.lvl) - h.xp + 1); G.refresh(); G.onHeroDeath = () => { G.me.dead = false; G.me.hp = G.me.maxHp; };
   G.goFloor(4); const L = G.L, me = G.me; L.ents = L.ents.filter((e) => e === me);
   let cx, cy; for (let k = 0; k < 3000; k++) { const x = 6 + Math.random() * (L.w - 12), y = 6 + Math.random() * (L.h - 12); let ok = true; for (let dx = -5; dx <= 5 && ok; dx++) for (let dy = -4; dy <= 4; dy++) if (L.solid(x + dx, y + dy)) { ok = false; break; } if (ok) { cx = x; cy = y; break; } }

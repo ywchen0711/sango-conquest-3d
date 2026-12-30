@@ -149,6 +149,8 @@
       if (ok) done.push(f);
     });
     L.assault.feats = done;
+    // 新手保護：三級以下時，自己的城裡不出精英怪群（第一場仗不會被勇猛的騎兵秒掉）
+    if (!enemy && G.hero && G.hero.lvl <= 3) L.spawns.forEach(function (sp) { if (sp.elite === 'champion') sp.elite = null; });
     // 密道：城外一口古井 → 城內
     if (enemy && A.hasTunnel(id)) {
       var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2), d = null;
@@ -312,19 +314,19 @@
       o.cd = (o.cd == null ? 3 + Math.random() * 6 : o.cd) - dt;
       if (o.cd <= 0) { o.cd = 7 + Math.random() * 6; if (dist(o, me) < 12) warn(L, o.x, o.y, o.r + 0.6, 1.2, { fire: dm * 1.1 }, '#c8602a', '火油'); }
     });
-    // 瘴氣：飄移，每 0.5 秒毒一次（城池攻下後仍在，那是地形）
+    // 瘴氣：飄移，每 0.5 秒毒一次（我軍城池裡只剩霧，不傷人）
     if (as.fog) as.fog.forEach(function (f) {
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (Math.hypot(f.x - f.hx, f.y - f.hy) > 6 || L.solid(f.x, f.y)) { f.vx = -f.vx + (Math.random() - 0.5) * 0.2; f.vy = -f.vy + (Math.random() - 0.5) * 0.2; f.x += f.vx * dt * 2; f.y += f.vy * dt * 2; }
       f.t = (f.t || 0) + dt;
-      if (f.t > 0.5) { f.t = 0; if (dist(f, me) < 16) { S.fx({ kind: 'ring', x: f.x, y: f.y, r: f.r, color: '#6a8a4a', dur: 0.55, fill: 1 }); targets(L).forEach(function (o) { if (dist(o, f) < f.r) { HZ.x = f.x; HZ.y = f.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { poison: dm * 0.16 }, {}); } }); } }
+      if (f.t > 0.5) { f.t = 0; if (dist(f, me) < 16) { S.fx({ kind: 'ring', x: f.x, y: f.y, r: f.r, color: '#6a8a4a', dur: 0.55, fill: 1 }); if (as.enemy && !as.taken) targets(L).forEach(function (o) { if (dist(o, f) < f.r) { HZ.x = f.x; HZ.y = f.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { poison: dm * 0.16 }, {}); } }); } }
     });
     // 沙塵旋風：遊走、吹開
     if (as.wind) as.wind.forEach(function (w) {
       w.a += (Math.random() - 0.5) * dt * 2; var nx = w.x + Math.cos(w.a) * dt * 2.2, ny = w.y + Math.sin(w.a) * dt * 2.2;
       if (L.solid(nx, ny) || nearCity(L, nx, ny, 1)) w.a += Math.PI * (0.6 + Math.random() * 0.8); else { w.x = nx; w.y = ny; }
       w.t = (w.t || 0) + dt;
-      if (w.t > 0.35) { w.t = 0; if (dist(w, me) < 18) S.fx({ kind: 'ring', x: w.x, y: w.y, r: 1.3, color: '#b09a6a', dur: 0.4 }); targets(L).forEach(function (o) { if (dist(o, w) < 1.3) { HZ.x = w.x; HZ.y = w.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { phys: dm * 0.35 }, { knock: 1 }); } }); }
+      if (w.t > 0.35) { w.t = 0; if (dist(w, me) < 18) S.fx({ kind: 'ring', x: w.x, y: w.y, r: 1.3, color: '#b09a6a', dur: 0.4 }); if (as.enemy && !as.taken) targets(L).forEach(function (o) { if (dist(o, w) < 1.3) { HZ.x = w.x; HZ.y = w.y; HZ.lvl = L.mlvl; S.hit(HZ, o, { phys: dm * 0.35 }, { knock: 1 }); } }); }
     });
     // 山脊落石
     if (as.feats.indexOf('pass') >= 0 && as.enemy && !as.taken) {

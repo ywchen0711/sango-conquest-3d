@@ -13,10 +13,10 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.evaluate(() => Sango.storeDel('abyss-shared'));
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
 await page.evaluate(() => { setInterval(() => { const me = Sango.G.me; if (me && !me.dead) me.hp = me.maxHp; }, 20); });
 // 每一種動作都能放，不會出錯
 const acts = await page.evaluate(async () => { const S = Sango, G = S.G; G.hero.lvl = 40; G.refresh(); G.me.hp = G.me.maxHp; G.goFloor(3, 0); await new Promise(r => setTimeout(r, 300));
@@ -54,7 +54,7 @@ ok(fight, 'fight ran');
 const put = await page.evaluate(() => { const S = Sango, G = S.G; const it = S.makeItem(20, 'unique', { slot: 'weapon' }); G.hero.inv.push(it); G.stashMode = 'shared'; G.shared = null;
   S.sharedBox().push(G.hero.inv.pop()); G.save(); return it.uname || S.itemName(it); });
 await page.reload(); await wait(400);
-await page.click('[data-new="1"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
+await page.waitForSelector('[data-new="1"]'); await page.click('[data-new="1"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
 const got = await page.evaluate(() => { const S = Sango, G = S.G; const o = G.town.objs.find(o => o.npc === 'shared'); G.interact(o); const cells = document.querySelectorAll('[data-unstash]'); const n = cells.length; cells[0] && cells[0].click(); return { n, inv: G.hero.inv.length, shared: S.sharedBox().length, ls: JSON.parse(Sango.storeGet('abyss-shared')).length }; });
 ok(got.n === 1 && got.shared === 0 && got.ls === 0 && got.inv >= 1, 'shared chest across saves ' + JSON.stringify(got) + ' ' + put);
 if (shots) { await page.evaluate(() => { const S = Sango, G = S.G; G.hero.inv.slice(0, 1).forEach(() => {}); }); await page.screenshot({ path: path.join(shots, 'shared.png') }); }

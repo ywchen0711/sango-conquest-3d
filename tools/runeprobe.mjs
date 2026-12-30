@@ -18,9 +18,9 @@ const SECS = +(process.argv[3] || 300), CLS = (process.argv[4] || 'berserker,ele
 await page.goto('http://local.test/'); await wait(500);
 let tot = { drop: 0, got: 0 }, why = {};
 for (const cls of CLS) {
-  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
   await page.reload(); await wait(400);
-  await page.click('[data-new="0"]'); await wait(200);
+  await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200);
   await page.click('[data-cls="' + cls + '"]'); await wait(400);
   await page.evaluate(() => { const h = Sango.G.hero; h.lvl = 20; h.skillPts = 40; h.statPts = 95; Sango.G.refresh(); });
   await page.keyboard.press('a'); await wait(100);

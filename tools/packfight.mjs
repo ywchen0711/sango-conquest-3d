@@ -13,12 +13,12 @@ page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 const classes = process.argv[2] ? process.argv[2].split(',') : ['berserker', 'guardian', 'ranger', 'elementalist', 'necro', 'assassin', 'beastmaster', 'monk', 'lancer', 'engineer'];
 for (const cls of classes) {
 await page.goto('http://local.test/'); await wait(300);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); }); await page.reload(); await wait(300);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + cls + '"]'); await wait(400);
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); }); await page.reload(); await wait(300);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="' + cls + '"]'); await wait(400);
 const r = await page.evaluate(async () => {
   const G = Sango.G, S = Sango, h = G.hero;
   // 學第一級技能 (跟玩家一樣：把兩點點在第一個能學的技能)
@@ -38,7 +38,7 @@ const r = await page.evaluate(async () => {
   return { learned: learned.map(id => S.SKILLS[id].name + ':' + S.SKILLS[id].type), life: me.maxHp, hp: Math.round(me.hp), dead: me.dead, kills: (G.kills || 0) - kills0, pots: G.hero.pots.hp, hits: log.slice(0, 30), minions: L.ents.filter(e => e.kind === 'minion').map(e => e.name + '/' + e.side) };
 });
 const maxHit = Math.max(0, ...r.hits.map(x => +x.split(':').pop()));
-ok(!r.dead && r.kills >= 5 && r.pots >= 0, cls + ' survives the first packs: life ' + r.life + ', left ' + r.hp + ', kills ' + r.kills + ', biggest hit ' + maxHit + ', potions left ' + r.pots);
+if (r.dead) console.log(JSON.stringify(r.hits)); ok(!r.dead && r.kills >= 5 && r.pots >= 0, cls + ' survives the first packs: life ' + r.life + ', left ' + r.hp + ', kills ' + r.kills + ', biggest hit ' + maxHit + ', potions left ' + r.pots);
 }
 ok(!errs.length, 'no page errors ' + errs.slice(0, 3));
 await b.close();

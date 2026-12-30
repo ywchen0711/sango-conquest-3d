@@ -15,9 +15,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 await page.goto('http://local.test/'); await wait(500);
 // 巔峰等級
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200);
 await page.click('[data-cls="guardian"]'); await wait(500);
 const r = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero, P = S.Para, out = {};
   h.lvl = 98; h.xp = 0; S.gainXp(S.xpNeed(98) + P.need() * 3.5);

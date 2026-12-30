@@ -15,11 +15,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
 // 裝備需求等級不超過 99：高等物品、傳奇、符文之語、舊存檔
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { localStorage.setItem('abyss-slot-9', JSON.stringify({ hero: { inv: [{ id: 1, q: 'rare', req: 140, slot: 'helm' }] } })); });
+await page.evaluate(() => { localStorage.setItem('sgcq3d-slot-9', JSON.stringify({ hero: { inv: [{ id: 1, q: 'rare', req: 140, slot: 'helm' }] } })); });
 const r = await page.evaluate(() => { const S = Sango; let mx = 0;
   for (let i = 0; i < 400; i++) { const lv = 100 + (i % 60) * 3; for (const q of ['normal', 'magic', 'rare', 'unique', 'set']) { const it = S.makeItem(lv, q, {}); mx = Math.max(mx, it.req || 0); } }
   for (let i = 0; i < S.RUNES.length; i++) mx = Math.max(mx, S.makeRune(i).req);
-  const old = S.loadSlot(9); localStorage.removeItem('abyss-slot-9');
+  const old = S.loadSlot(9); localStorage.removeItem('sgcq3d-slot-9');
   return { mx, old: old.hero.inv[0].req }; });
 ok(r.mx <= 99 && r.mx >= 90, '新物品需求等級最高 ' + r.mx);
 ok(r.old === 99, '舊存檔的 140 級需求變成 ' + r.old);

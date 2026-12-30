@@ -16,9 +16,9 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 await page.goto('http://local.test/'); await wait(500);
 // 每個地區截一張圖：node tools/mapshots.mjs 資料夾
 await page.goto('http://local.test/'); await wait(400);
-await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('abyss-slot-' + i); });
+await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-slot-' + i); });
 await page.reload(); await wait(400);
-await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
+await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="ranger"]'); await wait(500);
 await page.screenshot({ path: path.join(shots, 'map-town.png') });
 for (const f of [1, 6, 11, 16, 21, 26]) {
   const ms = await page.evaluate(f => { const G = Sango.G; G.goFloor(f, 0); const L = G.L; const t = performance.now(); Sango.bakeLevel(L); const bt = performance.now() - t;
