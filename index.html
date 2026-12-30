@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>霸王之路・天下爭霸 積木版</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css?v=91">
+</head>
+<body>
+  <section id="title">
+    <h1>霸王之路・天下爭霸 <small class="brick-tag">積木版</small></h1>
+    <a class="gal-link" href="gallery.html" target="_blank">🖼 美術圖鑑</a>
+    <p class="sub">十二種職業・每職業二十棵技能樹（一百個技能）・三十層地城・隨機詞綴寶物</p>
+    <div id="title-body"></div>
+  </section>
+
+  <section id="game" hidden>
+    <canvas id="view"></canvas>
+    <div id="topbar">
+      <span id="where"></span>
+      <span id="lvl"></span>
+      <span id="gold"></span>
+      <span id="pts"></span>
+      <span class="sp"></span>
+      <button data-panel="char" title="角色 (C)">角色</button>
+      <button data-panel="inv" title="背包 (I)">背包</button>
+      <button data-panel="skills" title="技能 (K)">技能</button>
+      <button id="btn-map" title="地圖 (Tab)">地圖</button>
+      <button id="btn-off" title="武將與陣型 (F)">武將</button>
+      <button id="btn-portal" title="回到最近的我軍城池 (R)">回城</button>
+      <button id="btn-auto" title="自動練功設定 (O)；A 開關">自動練功</button>
+      <button data-panel="advisor" title="配裝顧問：最佳配裝、技能點、屬性點建議 (V)">顧問</button>
+      <button data-panel="notes" title="筆記本 (N)">筆記本</button>
+      <button data-panel="ai" id="btn-ai" title="AI 暗金裝備 (WebLLM)">AI 暗金</button>
+      <button data-panel="help" title="說明 (H)">說明</button>
+      <button id="btn-3d" title="切換 3D 積木畫面／原本的 2D 點陣畫面">畫面：3D</button>
+      <button id="btn-sound">🔊</button>
+      <button id="btn-menu" title="存檔並回到選角">選單</button>
+    </div>
+    <div id="msgs"></div>
+    <div id="buffs"></div>
+    <div id="hud">
+      <div class="orb hp"><div id="hp-fill"></div><span id="hp-txt"></span></div>
+      <div class="mid">
+        <div class="xp"><div id="xp-fill"></div></div>
+        <div class="row">
+          <button id="pot-hp-btn" class="pot hp" title="生命藥水 (Q)">Q <b id="pot-hp"></b></button>
+          <div id="bar"></div>
+          <button id="pot-mp-btn" class="pot mp" title="法力藥水 (E)">E <b id="pot-mp"></b></button>
+        </div>
+      </div>
+      <div class="orb mp"><div id="mp-fill"></div><span id="mp-txt"></span></div>
+    </div>
+    <div id="panel" class="panel" hidden></div>
+  </section>
+  <div id="tip" hidden></div>
+
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/brick3d.js?v=1"></script>
+  <script src="js/brick3d-map.js?v=1"></script>
+  <script src="js/data.js?v=87"></script>
+  <script src="js/beasts.js?v=87"></script>
+  <script src="js/trees.js?v=87"></script>
+  <script src="js/build.js?v=87"></script>
+  <script src="js/sprites.js?v=87"></script>
+  <script src="js/beastart.js?v=87"></script>
+  <script src="js/sound.js?v=87"></script>
+  <script src="js/items.js?v=87"></script>
+  <script src="js/world.js?v=87"></script>
+  <script src="js/game.js?v=87"></script>
+  <script src="js/classstyle.js?v=87"></script>
+  <script src="js/classmech.js?v=87"></script>
+  <script src="js/monai.js?v=87"></script>
+  <script src="js/terrain.js?v=87"></script>
+  <script src="js/paragon.js?v=87"></script>
+  <script src="js/titan.js?v=87"></script>
+  <script src="js/maze.js?v=87"></script>
+  <script src="js/icons.js?v=87"></script>
+  <script src="js/doll.js?v=87"></script>
+  <script src="js/legend.js?v=87"></script>
+  <script src="js/wild.js?v=87"></script>
+  <script src="js/catalog.js?v=87"></script>
+  <script src="js/runes.js?v=87"></script>
+  <script src="js/relief.js?v=87"></script>
+  <script src="js/llm.js?v=87"></script>
+  <script src="js/tiles.js?v=87"></script>
+  <script src="js/render.js?v=87"></script>
+  <script src="js/town.js?v=87"></script>
+  <script src="js/look3d.js?v=1"></script>
+  <script src="js/world3d.js?v=1"></script>
+  <script src="js/render3d.js?v=1"></script>
+  <script src="js/events.js?v=87"></script>
+  <script src="js/fiend.js?v=87"></script>
+  <script src="js/auto.js?v=87"></script>
+  <script src="js/advisor.js?v=87"></script>
+  <script src="js/expert.js?v=87"></script>
+  <script src="js/main.js?v=90"></script>
+  <script src="js/conquest.js?v=87"></script>
+  <script src="js/officers.js?v=87"></script>
+  <script src="js/roster.js?v=87"></script>
+  <script src="js/fort.js?v=87"></script>
+  <script src="js/garrison.js?v=87"></script>
+  <script src="js/siege.js?v=87"></script>
+  <script src="js/lore.js?v=87"></script>
+  <script src="js/talk.js?v=87"></script>
+  <script src="js/duel3d.js?v=1"></script>
+  <script src="js/slg3d.js?v=1"></script>
+  <script src="js/duel.js?v=98"></script>
+  <script src="js/slg.js?v=1"></script>
+</body>
+</html>

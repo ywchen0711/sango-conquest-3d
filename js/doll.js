@@ -1,0 +1,259 @@
+/*
+ * 紙娃娃：主角的樣子跟著裝備變
+ *   身體 = 職業點陣圖去掉原本手上的武器；盔甲換衣服顏色、頭盔換頭上的樣子、手套靴子換手腳顏色、盾牌畫在身前
+ *   武器 = 9 種武器 × 4 階的小點陣圖，以「手」為軸心逐像素旋轉；攻擊時依武器種類做揮砍、突刺、拉弓、舉杖…
+ *   全部畫在 40×40 的畫布上，身體的 16×16 放在 (12,16)，讓武器可以伸出身體外面
+ */
+(function (S) {
+  'use strict';
+  var CW = 40, CH = 40, BX = 12, BY = 16;
+
+  // ---- 身體：去掉武器像素 ----
+  var bodyCache = {};
+  function bodyRows(sprite, frame) {
+    var key = sprite + frame;
+    if (bodyCache[key]) return bodyCache[key];
+    var data = S.SPRITE_DATA[sprite] || S.SPRITE_DATA.spear;
+    var src = data[Math.min(frame, data.length - 1)];
+    var rows = src.map(function (r, y) {
+      var out = '';
+      for (var x = 0; x < r.length; x++) {
+        var ch = r[x];
+        if (ch === 'w' || ch === 'k' || ch === 't') ch = '.';
+        else if (ch === 'y' && x >= 9) ch = '.';
+        else if (sprite === 'shield' && x >= 9 && y >= 5 && y <= 12) ch = '.';
+        out += ch;
+      }
+      return out;
+    });
+    // 手：身體下半部最右邊的皮膚像素
+    var hand = null;
+    for (var y = 4; y < 12 && !hand; y++) for (var x = 15; x >= 7; x--) if (rows[y][x] === 's' && (rows[y][x - 1] === 's' || rows[y][x - 1] === 'a' || rows[y][x - 1] === 'n')) { hand = { x: x, y: y }; break; }
+    if (!hand) hand = { x: 10, y: 7 };
+    // 頭頂：最上面一列有輪廓的地方
+    var top = 0; while (top < 16 && !/[^.]/.test(rows[top])) top++;
+    var tr = rows[top], hx0 = tr.search(/[^.]/), hx1 = tr.length - 1 - tr.split('').reverse().join('').search(/[^.]/);
+    var bot = 15; while (bot > 0 && !/[^.]/.test(rows[bot])) bot--;
+    return (bodyCache[key] = { rows: rows, hand: hand, top: top, hx: (hx0 + hx1) / 2, bot: bot });
+  }
+
+  // ---- 裝備外觀 ----
+  var ARMOR_LOOK = [null, ['#8a5a30', '#5a3a1c'], ['#9aa0ac', '#5e6470'], ['#c8a040', '#7a5c20']];
+  var HELM_METAL = [['#7a5a38', '#4a3420'], ['#8a909c', '#525866'], ['#9aa2ae', '#565e6c'], ['#c09a48', '#6e5420']];
+  // 頭盔點陣：O 輪廓 m 主色 M 暗面 h 亮面 g 金飾 r/R 紅纓 c 寶石；第 5 欄＝頭的中心（面向右），HELM_OY 列＝頭頂
+  var HELMS = [
+    ['...OOOO....',          // 皮盔：圓頂、後頸護片
+     '..OMmmhO...',
+     '..OgggggO..',
+     '..OM.......',
+     '...O.......'],
+    ['.....r.....',          // 鐵盔：盔頂紅纓、前沿帽簷、後頸護片
+     '....rRr....',
+     '....rRr....',
+     '.....g.....',
+     '...OOOOO...',
+     '..OMmmmhO..',
+     '..OgggggOO.',
+     '.OMM.......',
+     '.OM........'],
+    ['.....r.....',          // 鳳翅盔：兩側鳳翅上翹、紅纓
+     '....rRr....',
+     '.O...g...O.',
+     '.hO.OOO.Oh.',
+     '.MhOmmmhOM.',
+     '..OMmmmmhO.',
+     '..OgggggOO.',
+     '.OMM.......',
+     '.OM........'],
+    ['....OgO....',          // 紫金冠：金冠、紫寶石、兩側垂紅纓（雉翎另外畫）
+     '...OgggO...',
+     '..OgcgcgO..',
+     '..OGgggGO..',
+     '..r.....r..',
+     '..R.....R..'],
+  ];
+  var HELM_OY = [1, 4, 4, 2];
+  var BAND = [['..BbbbbbB..', 'Bb.........', 'b..........'], ['..BbbbbbB..', 'Bb.........', '.b.........']];   // 頭巾與飄帶
+  var GLOVE = ['#c8a878', '#7a5430', '#7a808c', '#b08a38'];
+  var BOOT = ['#8a6a44', '#4a2e18', '#5e6470', '#8a6a2a'];
+  var METAL = [['#a0a4ac', '#606670'], ['#c0c6d0', '#707888'], ['#a8c0dc', '#5a6e8c'], ['#c8bc98', '#7a6a40']];
+  var WOOD = [['#a86a32', '#6a3e1a'], ['#9a5e2c', '#5e3616'], ['#8a6a48', '#54402a'], ['#a8502e', '#62281a']];
+  var GEM = ['#6a7a8a', '#5a8ad8', '#8a5ad0', '#d05a4a'];
+
+  function tierOf(it) { return it ? Math.min(3, S.itemTier(it)) : -1; }
+
+  // ---- 武器點陣圖：尖端朝上，軸心 (握把) 位置 piv ----
+  // m 亮金屬 M 暗金屬 e 刃口 k 木 K 暗木 g 金飾 r 穗 c 寶石 C 寶石亮
+  var WGRID = {
+    // 人物身高約 12 像素、手在身體中間：劍約 2/3 身高、槍比人略高
+    sword: { piv: [1, 6],  g: ['.e', '.e', 'em', 'em', 'em', 'gMg', '.k.', '.g.'] },
+    axe:   { piv: [1, 5],  g: ['.kM', '.kmM', '.kme', '.kM', '.k', '.k', '.K'] },
+    mace:  { piv: [1, 5],  g: ['MmM', 'mem', 'MmM', '.g', '.k', '.k', '.K'] },
+    spear: { piv: [1, 10], g: ['.e', 'eme', '.M', 'r.r', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.K'] },
+    staff: { piv: [1, 7],  g: ['.c', 'cCc', 'gkg', '.k', '.k', '.k', '.k', '.k', '.k', '.k', '.K'] },
+    wand:  { piv: [1, 4],  g: ['.c', 'cCc', '.g', '.k', '.k', '.K'] },
+    claw:  { piv: [1, 3],  g: ['e.e', 'm.m', 'MMM', 'kKk'] },
+    crossbow: { piv: [2, 4], g: ['..e', 'KkMkK', '..k', '..k', '..k', '..K'] }
+  };
+  function shade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16 & 255) * k), g = Math.round((n >> 8 & 255) * k), b = Math.round((n & 255) * k); return '#' + ((1 << 24) + (Math.min(255, r) << 16) + (Math.min(255, g) << 8) + Math.min(255, b)).toString(16).slice(1); }
+  function weaponPix(kind, tier, q, pull, look) {
+    var M = METAL[tier], Wd = WOOD[tier], gold = tier >= 2 ? '#d8b040' : M[1], gem = GEM[tier];
+    if (look) { if (look.metal) M = [look.metal, shade(look.metal, 0.6)]; if (look.wood) Wd = [look.wood, shade(look.wood, 0.65)]; if (look.gem) { gem = look.gem; gold = look.gem; } }
+    var col = { m: M[0], M: M[1], e: look && look.metal ? shade(M[0], 1.18) : tier >= 2 ? '#c4ccd8' : M[0], k: Wd[0], K: Wd[1], g: gold, r: q === 'unique' ? '#d8a040' : '#a83030', c: gem, C: '#c8d8f0' };
+    var grid, piv;
+    if (kind === 'bow') {                         // 弓：程式畫，pull = 拉弦距離
+      var Hh = 11, mid = 5, wpx = [];
+      for (var y = 0; y < Hh; y++) {
+        var dy = Math.abs(y - mid), limb = dy >= 5 ? 0 : dy >= 4 ? 1 : 2;
+        wpx.push([limb + 4, y, y === mid ? gold : dy % 3 === 2 ? Wd[1] : Wd[0]]);
+        var sx = 4 - Math.round(pull * (1 - dy / 5));
+        if (dy < 5) wpx.push([sx, y, '#b8b09c']);
+      }
+      if (pull > 0) for (var ax = 4 - Math.round(pull); ax <= 8; ax++) wpx.push([ax, mid, ax >= 7 ? M[0] : '#b89060']);
+      return { px: wpx, piv: [6, mid] };
+    }
+    var W = WGRID[kind]; if (!W) return null;
+    grid = W.g; piv = W.piv;
+    var px = [];
+    grid.forEach(function (row, y) { for (var x = 0; x < row.length; x++) if (row[x] !== '.') px.push([x, y, col[row[x]]]); });
+    return { px: px, piv: piv };
+  }
+
+  // 各武器的姿勢：idle 角度、攻擊時 (角度, 位移)
+  var SWING = { sword: 1, axe: 1, mace: 1 };
+  function pose(kind, atk, p) {
+    var a = 25, ox = 0, oy = 0, pull = 0;
+    if (kind === 'spear') a = 12; else if (kind === 'staff' || kind === 'wand') a = 8; else if (kind === 'claw') a = 85; else if (kind === 'bow') a = 0; else if (kind === 'crossbow') a = 90;
+    if (!atk) return { a: a, ox: 0, oy: 0, pull: 0 };
+    var s = Math.sin(Math.PI * p);
+    if (atk === 'melee' || (atk === 'ranged' && !(kind === 'bow' || kind === 'crossbow' || kind === 'staff' || kind === 'wand'))) {
+      if (SWING[kind] || kind === 'staff' || kind === 'wand' || kind === 'bow' || kind === 'crossbow') {
+        var big = SWING[kind] ? 1 : 0.6;
+        if (p < 0.35) a = a + (-70 - a) * (p / 0.35) * big;
+        else if (p < 0.65) a = -70 * big + (140 + 70 * big) * ((p - 0.35) / 0.3);
+        else a = 140 - (140 - a) * ((p - 0.65) / 0.35);
+        if (kind === 'crossbow' || kind === 'bow') a = Math.max(a, 0);
+      } else if (kind === 'spear') {
+        a = p < 0.25 ? 12 + 78 * p / 0.25 : p < 0.8 ? 90 : 90 - 78 * (p - 0.8) / 0.2;
+        ox = p < 0.3 ? -2 * p / 0.3 : p < 0.55 ? -2 + 7 * (p - 0.3) / 0.25 : 5 * (1 - (p - 0.55) / 0.45);
+      } else if (kind === 'claw') { ox = 4 * s; a = 90; }
+    } else if (atk === 'ranged') {
+      if (kind === 'bow') { pull = p < 0.6 ? 2 * p / 0.6 : 0; ox = p >= 0.6 ? -1 * (1 - (p - 0.6) / 0.4) : 0; }
+      else if (kind === 'crossbow') { ox = p > 0.3 && p < 0.7 ? -2 : 0; a = 90 - (p > 0.3 && p < 0.6 ? 10 : 0); }
+      else { a = a - 30 * s; oy = -2 * s; }
+    } else {                                       // 施法：武器舉高
+      a = kind === 'bow' ? 0 : kind === 'crossbow' ? 90 - 40 * s : a - 35 * s; oy = -3 * s;
+    }
+    return { a: a, ox: ox, oy: oy, pull: Math.round(pull) };
+  }
+
+  function hexRGB(h) { var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+
+  // ---- 合成 ----
+  var cache = {}, cacheN = 0;
+  S.dollSig = function (h) {
+    var e = h.equip || {}, w = e.weapon;
+    var lk = function (it) { return it && it.lg && it.lg.look ? (it.lg.look.metal || '') + (it.lg.look.wood || '') + (it.lg.look.gem || '') : ''; };
+    return [h.cls, w ? w.kind + tierOf(w) + (w.q === 'unique' ? 'u' : '') + lk(w) : '-', lk(e.armor), lk(e.helm), tierOf(e.armor), tierOf(e.helm), tierOf(e.offhand), tierOf(e.gloves), tierOf(e.boots)].join(',');
+  };
+  // anim: { kind: 'melee'|'ranged'|'cast', p: 0..1 }；回傳 40×40 canvas (面向右)，c.foot = 腳底在畫布的比例
+  S.dollImg = function (h, frame, anim, tint) {
+    var sig = S.dollSig(h), step = anim ? Math.round(anim.p * 10) : -1;
+    var key = sig + '|' + frame + '|' + (anim ? anim.kind : '') + step + '|' + (tint || '');
+    if (cache[key]) return cache[key];
+    if (cacheN > 1500) { cache = {}; cacheN = 0; }
+    var C = S.CLASSES[h.cls], e = h.equip || {};
+    var B = bodyRows(C.sprite, frame), rows = B.rows.slice();
+    var pal = S.mergePal(S.SPRITE_COMMON, S.SIDE_PALETTES[0], C.pal);
+    var at = tierOf(e.armor);
+    var alk = e.armor && e.armor.lg && e.armor.lg.look && e.armor.lg.look.metal;
+    if (alk) { pal.b = C.pal.a; pal.a = alk; pal.r = alk; pal.R = shade(alk, 0.6); pal.n = shade(alk, 0.6); pal.N = alk; }
+    else if (at >= 1) { var AL = ARMOR_LOOK[at]; pal.b = C.pal.a; pal.a = AL[0]; pal.r = AL[0]; pal.R = AL[1]; pal.n = AL[1]; pal.N = AL[0]; }
+    var gt = tierOf(e.gloves), bt = tierOf(e.boots), ht = tierOf(e.helm);
+    if (gt >= 0) pal.G = GLOVE[gt];
+    if (bt >= 0) pal.B = BOOT[bt];
+    // 手套、靴子：改像素字元
+    rows = rows.map(function (r, y) {
+      var o = r.split('');
+      if (gt >= 0 && y >= B.hand.y - 1 && y <= B.hand.y + 1) for (var x = 7; x < 16; x++) if (o[x] === 's' && Math.abs(x - B.hand.x) <= 2) o[x] = 'G';
+      if (bt >= 0 && C.sprite !== 'cavalry' && y >= B.bot - 1) for (x = 0; x < 16; x++) if (o[x] === 'o') o[x] = 'B';
+      return o.join('');
+    });
+    // 畫到像素陣列
+    var buf = new Array(CW * CH).fill(null);
+    function put(x, y, col) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < CW && y < CH && col) buf[y * CW + x] = col; }
+    var p = anim ? anim.p : 0, wk = e.weapon ? e.weapon.kind : null;
+    var P = wk ? pose(wk, anim && anim.kind, p) : null;
+    var W = wk ? weaponPix(wk, tierOf(e.weapon), e.weapon.q, P.pull, e.weapon.lg && e.weapon.lg.look) : null;
+    function drawWeapon() {
+      if (!W) return;
+      var hx = BX + B.hand.x + P.ox, hy = BY + B.hand.y + P.oy, r = P.a * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+      // 逐像素旋轉：目的地每一格反推回武器圖
+      var map = {}; W.px.forEach(function (q) { map[q[0] + ',' + q[1]] = q[2]; });
+      for (var dy = -18; dy <= 18; dy++) for (var dx = -18; dx <= 18; dx++) {
+        var sx = Math.round(cs * dx + sn * dy) + W.piv[0], sy = Math.round(-sn * dx + cs * dy) + W.piv[1];
+        var col = map[sx + ',' + sy]; if (col) put(hx + dx, hy + dy, col);
+      }
+    }
+    var behind = P && P.a < -20;                     // 舉到身後時武器畫在身體後面
+    if (behind) drawWeapon();
+    // 披風：穿上鎧甲就有，從肩膀垂到小腿，畫在身體後面（面向右＝左邊是背），走路時下襬擺動
+    if (at >= 0) {
+      var y0 = B.top + 4, y1 = Math.min(B.bot - 2, B.top + (C.sprite === 'cavalry' ? 8 : 11)), wave = frame % 2;
+      var KC = at >= 3 ? ['#7a2e26', '#4a181a', '#b8923a'] : ['#7a2e26', '#4a181a', '#4a181a'];
+      for (var cy2 = y0; cy2 <= y1; cy2++) {
+        var lx = rows[cy2].search(/[^.]/); if (lx < 0) continue;
+        var t = (cy2 - y0) / Math.max(1, y1 - y0), wdt = 1 + Math.round(t * 2) + (cy2 === y1 ? wave : 0);
+        for (var k2 = 1; k2 <= wdt; k2++) put(BX + lx - k2, BY + cy2, k2 === wdt ? KC[2] === KC[1] ? KC[1] : KC[2] : KC[0]);
+      }
+    }
+    for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var ch = rows[y][x]; if (ch !== '.') put(BX + x, BY + y, pal[ch]); }
+    // 頭盔：照階級畫成三國將軍盔（比頭大一圈、往上往後伸出去，遠看輪廓才明顯）；沒戴頭盔綁頭巾
+    var ty = BY + B.top, cx = Math.round(BX + B.hx), dir = 1;
+    var HC = ht >= 0 ? (e.helm.lg && e.helm.lg.look && e.helm.lg.look.metal ? [e.helm.lg.look.metal, shade(e.helm.lg.look.metal, 0.62)] : HELM_METAL[ht]) : null;
+    var HP = { O: '#1c1610', m: HC && HC[0], M: HC && HC[1], h: HC && shade(HC[0], 1.28), g: '#b8923a', G: '#7a5c22', r: '#a8362a', R: '#6a1e16', c: '#7a4a9a',
+               b: shade(C.pal.a, 0.85), B: shade(C.pal.a, 0.55) };
+    function stamp(T, oy) {               // T：字串陣列，第 5 欄對齊頭的中心，第 oy 列對齊頭頂
+      for (var ry = 0; ry < T.length; ry++) for (var rx = 0; rx < T[ry].length; rx++) { var k = T[ry][rx]; if (k !== '.') put(cx + (rx - 5) * dir, ty + ry - oy, HP[k]); }
+    }
+    if (ht >= 0) stamp(HELMS[ht], HELM_OY[ht]);
+    else stamp(frame % 2 ? BAND[1] : BAND[0], -1);
+    if (ht === 3) {                       // 紫金冠的兩根雉翎：從冠頂往後上方彎、再垂下來，一節亮一節暗
+      var FP = [[1, -3], [1, -4], [1, -5], [0, -6], [0, -7], [-1, -8], [-2, -9], [-3, -9], [-4, -10], [-5, -10], [-6, -10], [-7, -9], [-8, -9], [-9, -8], [-10, -7], [-10, -6]];
+      var sway = frame % 2 ? 1 : 0;
+      for (var fq = 0; fq < 2; fq++) FP.forEach(function (q, n) {
+        if (fq && n < 1) return;
+        var yy = q[1] + (n > 11 ? sway : 0);
+        put(cx + q[0] * dir - fq * 2, ty + yy + fq, (Math.floor(n / 2) % 2) ? '#6a4020' : '#d0b47c');
+      });
+    }
+    // 盾牌
+    var st = tierOf(e.offhand);
+    if (st >= 0 && C.sprite !== 'cavalry') {
+      var SC = [['#8a5a30', '#5a3a1c'], ['#8a909c', '#545a66'], ['#c87830', '#6a3a14'], ['#3a5a4a', '#d8b040']][st];
+      var sx0 = BX + 2, sy0 = BY + B.hand.y;
+      for (y = 0; y < 6; y++) for (x = 0; x < 4; x++) {
+        var edge = x === 0 || x === 3 || y === 0 || y === 5;
+        if ((x === 0 || x === 3) && (y === 0 || y === 5)) continue;
+        put(sx0 + x, sy0 + y, edge ? '#2e1e12' : (st === 3 && (x === 1 || y === 1) ? SC[1] : SC[0]));
+      }
+      if (st >= 2) put(sx0 + 1 + (st === 2 ? 1 : 0), sy0 + 2, st === 2 ? '#2e1e12' : '#d8b040');
+    }
+    if (!behind) { drawWeapon(); if (W) { var hc = rows[B.hand.y][B.hand.x]; put(BX + B.hand.x + Math.round(P.ox), BY + B.hand.y + Math.round(P.oy), pal[hc] || pal.s); } }
+    // 輸出
+    var c = document.createElement('canvas'); c.width = CW; c.height = CH;
+    var g = c.getContext('2d'), img = g.createImageData(CW, CH), tc = tint ? hexRGB(tint) : null;
+    for (var i = 0; i < buf.length; i++) {
+      if (!buf[i]) continue;
+      var rgb = hexRGB(buf[i]);
+      if (tc) rgb = [(rgb[0] + tc[0]) >> 1, (rgb[1] + tc[1]) >> 1, (rgb[2] + tc[2]) >> 1];
+      img.data[i * 4] = rgb[0]; img.data[i * 4 + 1] = rgb[1]; img.data[i * 4 + 2] = rgb[2]; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    c.foot = (BY + B.bot + 1) / CH;
+    c.hasWeapon = !!W;
+    cacheN++;
+    return (cache[key] = c);
+  };
+  S.DOLL = { CW: CW, CH: CH, BX: BX, BY: BY };
+})(window.Sango);
