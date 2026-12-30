@@ -28,16 +28,16 @@ for (const cls of classes) for (const mode of modes) {
     ['weapon', 'armor', 'helm', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'offhand'].forEach(slot => { if (slot === 'offhand' && h.equip.weapon && S.WEAPONS[h.equip.weapon.kind] && S.WEAPONS[h.equip.weapon.kind].twoHand) return; h.equip[slot] = S.makeItem(lv, 'magic', { cls, slot, kind: slot === 'weapon' ? S.CLASSES[cls].weapon : undefined }); });
     S.Auto.spendPoints(); G.refresh();
     C.go(target); S.Siege.autoMode = mode; S.Siege._force(foe, target); S.Auto.toggle(true);
-    let t = 0, dt = 0.05, started = 0, gens = [], lost = '';
+    let t = 0, dt = 0.05, started = 0, gens = [], lost = '', who = '';
     const m0 = G.msg; G.msg = function (s) { if (/失守/.test(s)) lost = s; return m0.apply(this, arguments); };
     while (t < 400) {
       S.Auto.tick(dt); G.update(dt); t += dt;
-      if (S.Siege.active()) { started = 1; (S.Siege._cur().gens || []).forEach(g => { if (gens.indexOf(g) < 0) gens.push(g); }); }
+      if (S.Siege.active()) { if (!who && S.Siege.ctl()) who = S.Siege.ctl().name + '/' + G.hero.cls + '/' + G.hero.lvl; started = 1; (S.Siege._cur().gens || []).forEach(g => { if (gens.indexOf(g) < 0) gens.push(g); }); }
       if (G.dead) break;
       if (started && !S.Siege.active()) break;
       if ((t * 20 | 0) % 400 === 0) await new Promise(r => setTimeout(r, 0));
     }
-    return { cls, mode, lv, foe, t: Math.round(t), kept: q.own[target] === q.fac, died: !!G.dead || G.me.dead, hpLeft: Math.round(G.me.hp / G.me.maxHp * 100), gens: gens.map(g => g.tag + (g.dead ? '✝' : '')).join(','), lost: lost.slice(0, 40) };
+    return { who, mode, lv, foe, t: Math.round(t), kept: q.own[target] === q.fac, died: !!G.dead || G.me.dead, hpLeft: Math.round(G.me.hp / G.me.maxHp * 100), gens: gens.map(g => g.tag + (g.dead ? '✝' : '')).join(','), lost: lost.slice(0, 40) };
   }, [cls, mode, target]);
   console.log(JSON.stringify(r));
 }

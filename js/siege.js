@@ -84,6 +84,7 @@
     var p = pending; pending = null;
     var h = G.hero, q = C.ensure(h);
     if (q.own[p.city] !== q.fac) return;
+    takeCommand(p.city);                                        // 改由該城的守將上陣，主角留在原地
     if (!G.L || G.L.city !== p.city) C.go(p.city);
     var L = G.L; if (!L || L.city !== p.city) return;
     var srcs = C.ADJ[p.city].filter(function (n) { return q.own[n] === p.fac && L.gates[n]; });
@@ -94,16 +95,83 @@
     cur.mode = null; cur.choiceT = 15; cur.waves = WAVES; cur.gens = []; cur.used = {};
     G.msg('★ ' + C.facName(p.fac) + ' 從 ' + C.cityName(src) + ' 方向殺來！要死守城池，還是出城迎戰？', '#ffb060');
     if (S.Garrison) S.Garrison.guards(L);
+    dropSelf(L);
     sallyPorts(L);
+    if (ctl) G.msg('★ 由' + C.cityName(p.city) + '守將 ' + ctl.name + '（' + S.CLASSES[ctl.gh.cls].name + '・' + ctl.gh.lvl + ' 級）指揮守城' + (ctlAides.length ? '，副將 ' + ctlAides.join('、') + ' 隨行' : '') + '！主角留在原地待命', '#f0d890');
     choiceUI(true);
   }
+  // ---- 守將上陣：守城時玩家操作該城的守將，主角留在原地，打完再換回來 ----
+  var ctl = null, ctlAides = [];
+  Sg.ctl = function () { return ctl; };
+  function defender(city) {
+    var q = C.ensure(G.hero), posted = S.Garrison ? S.Garrison.posted(city) : [];
+    var D = S.Off && S.Off.data ? S.Off.data : function () { return { w: 70, t: 70 }; };
+    posted.sort(function (a, b) { return (D(b).w + D(b).t) - (D(a).w + D(a).t); });
+    var n = posted[0] || C.general(q.fac, city);
+    return n && n !== '無名校尉' ? n : '守城校尉';
+  }
+  function clsFor(d) {
+    var t = d.type;
+    return t === 'cav' ? 'lancer' : t === 'bow' ? 'ranger' : t === 'str' ? (d.tac === 'heal' ? 'necro' : 'elementalist') : t === 'man' ? 'beastmaster' : (d.t > d.w ? 'guardian' : 'berserker');
+  }
+  function takeCommand(city) {
+    if (ctl) return;
+    var real = G.hero, me = G.me, name = defender(city);
+    var d = S.Off && S.Off.data ? S.Off.data(name) : { type: 'gen', w: 70, t: 70, z: 50 }, cls = clsFor(d);
+    if (!S.CLASSES[cls]) cls = real.cls;
+    var cityLv = C.lvl(real, city) - ((S.DIFFS[real.diff || 0] || {}).mlvl || 0);
+    var lv = Math.max(1, cityLv + Math.max(0, Math.min(4, Math.round(((d.w || 70) + (d.t || 70) - 130) / 15))));   // 至少跟城池同級，武力統率高的再往上
+    var gh = S.newHero(cls, name);
+    gh.lvl = lv; gh.skillPts = 2 + (lv - 1) * (S.SKILL_PER_LVL || 1); gh.statPts = (lv - 1) * 5; gh.pots = { hp: 12, mp: 12 }; gh.gold = 0; gh.inv = [];
+    gh.conq = real.conq; gh.cycle = real.cycle; gh.diff = real.diff; gh.wp = real.wp; gh.wps = real.wps;
+    var ro = S.Off ? S.Off.ensure(real) : null;
+    // 本城的副將跟著守將作戰（主角平常也有隨行武將）
+    var posted = S.Garrison ? S.Garrison.posted(city) : [];
+    var aides = ((S.Roster && S.Roster.garrison ? S.Roster.garrison(real.conq.fac, city, 5) : []) || []).filter(function (n) { return n && n !== name && posted.indexOf(n) < 0 && !(S.Off && S.Off.has(n)); }).slice(0, 2);
+    gh.offs = { have: aides.slice(), field: aides.slice(), strat: null, form: 'fangyuan', visits: {}, post: ro ? ro.post : {} };
+    ctlAides = aides;
+    var good = (d.w || 70) >= 85;
+    ['weapon', 'armor', 'helm', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'offhand'].forEach(function (slot) {
+      if (slot === 'offhand' && gh.equip.weapon && S.WEAPONS[gh.equip.weapon.kind] && S.WEAPONS[gh.equip.weapon.kind].twoHand) return;
+      var it = S.makeItem(lv, slot === 'weapon' || slot === 'armor' || (good && slot === 'helm') ? 'rare' : 'magic', { cls: cls, slot: slot, kind: slot === 'weapon' ? S.CLASSES[cls].weapon : undefined });
+      if (it) gh.equip[slot] = it;
+    });
+    ctl = { real: real, gh: gh, name: name, origin: { L: G.L, x: me.x, y: me.y, hp: me.hp, mp: me.mp } };
+    if (G.L) G.L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });   // 主角的隨從留在原地
+    G.hero = gh;
+    if (S.Auto && S.Auto.spendPoints) S.Auto.spendPoints();
+    me.buffs = []; me.cds = {}; me.busy = 0; G.refresh(); me.hp = me.maxHp; me.mp = me.maxMp;
+  }
+  function dropSelf(L) { if (ctl) L.ents.forEach(function (e) { if (e.kind === 'minion' && (e.general === ctl.name) && !e.dead) { e.dead = true; e.gone = 1; e.deathT = 0.01; } }); }
+  function giveBack() {
+    if (!ctl) return;
+    var c = ctl, gh = c.gh, real = c.real, me = G.me; ctl = null;
+    var loot = (gh.inv || []).filter(Boolean);
+    real.gold += Math.max(0, gh.gold || 0);
+    loot.forEach(function (it) { if (S.putItem) S.putItem(real.stash = real.stash || [], it, 1e9); });
+    if (G.L) G.L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
+    G.hero = real; G.dead = 0; me.dead = false; me.buffs = []; me.cds = {}; me.busy = 0;
+    var o = c.origin;
+    if (o.L) G.enter(o.L, Math.floor(o.x), Math.floor(o.y));
+    G.refresh(); me.hp = Math.max(1, Math.min(me.maxHp, o.hp)); me.mp = Math.min(me.maxMp, o.mp);
+    G.msg('守城結束，回到主角身邊' + (gh.gold > 0 ? '。守城所得 ' + gh.gold + ' 金已入帳' : '') + (loot.length ? '，戰利品 ' + loot.length + ' 件送進倉庫' : ''), '#e0d0a0');
+    C.hud(); G.save();
+  }
+  Sg._giveBack = giveBack;
+  // 存檔一律存主角
+  var save0 = G.save;
+  G.save = function () { if (!ctl) return save0.apply(this, arguments); var g = G.hero; G.hero = ctl.real; try { return save0.apply(this, arguments); } finally { G.hero = g; } };
+  // 守將陣亡不扣主角的錢、不送主角回城
+  var death0 = G.onHeroDeath;
+  G.onHeroDeath = function () { if (ctl) { G.msg('守將 ' + ctl.name + ' 陣亡！', '#ff6050'); G.dead = 0; return; } return death0.apply(this, arguments); };
+
   // ---- 死守或出城 ----
   function choiceUI(on) {
     var el = document.getElementById('sgchoice');
     if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'sgchoice'; document.body.appendChild(el); }
     var gn = attackers(3).join('、');
-    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' +
+    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' + (ctl ? '<p>由守將 <b class="me">' + ctl.name + '</b> 指揮守城（你操作他）</p>' : '') +
       '<button data-m="hold"><b>死守城池</b><small>關上城門，靠箭樓、熱油鍋固守。敵軍會推衝車撞門，分三波來攻。</small></button>' +
       '<button data-m="sortie"><b>出城迎戰</b><small>在城外列陣迎擊，沒有城防支援，敵軍一口氣殺到。斬殺敵軍主將，全軍潰逃，賞賜加倍。</small></button>' +
       '<p class="t">15 秒內沒選就死守</p>';
@@ -272,8 +340,9 @@
       var op = S.Off && S.Off.ensure(h).post; if (op) Object.keys(op).forEach(function (n) { if (op[n] === c.city) delete op[n]; });
       G.msg(C.cityName(c.city) + ' 失守了！（' + why + '）', '#ff6050');
       banner('失守', C.cityName(c.city) + ' 落入 ' + C.facName(c.fac) + ' 之手');
-      if (!G.me.dead && !G.dead) setTimeout(function () { if (G.L === c.L) G.goHome(); }, 1800);
+      if (!ctl && !G.me.dead && !G.dead) setTimeout(function () { if (G.L === c.L) G.goHome(); }, 1800);
     }
+    if (ctl) { if (win) G.later(2.5, giveBack); else giveBack(); }
     C.hud(); G.save();
   }
 
@@ -283,7 +352,8 @@
     if (pending && !cur && G.time >= pending.at && !G.dead && G.me && !G.me.dead) start();
     if (!cur) return;
     var L = G.L, me = G.me;
-    if (me.dead || G.dead) return end(false, '主將戰敗');
+    if (me.dead || G.dead) return end(false, ctl ? '守將 ' + ctl.name + ' 陣亡' : '主將戰敗');
+    if (ctl) dropSelf(L);
     if (L !== cur.L) return end(false, '棄城而去');
     if (!cur.mode) {
       cur.choiceT -= dt;
@@ -319,6 +389,6 @@
   // 測試用
   Sg._skip = function (sec) { if (cur) cur.t += sec; };
   Sg._cur = function () { return cur; };
-  Sg._reset = function () { choiceUI(false); if (cur) { cur.ents.forEach(function (e) { e.dead = true; e.gone = 1; e.deathT = 0.01; }); if (S.Fort) S.Fort.openGates(cur.L); } cur = null; pending = null; bar(); };
+  Sg._reset = function () { choiceUI(false); if (ctl) giveBack(); if (cur) { cur.ents.forEach(function (e) { e.dead = true; e.gone = 1; e.deathT = 0.01; }); if (S.Fort) S.Fort.openGates(cur.L); } cur = null; pending = null; bar(); };
   Sg._force = function (f, tgt) { pending = { city: tgt, fac: f, at: G.time }; };
 })(window.Sango);

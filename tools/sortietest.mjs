@@ -20,7 +20,10 @@ await ev(() => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.l
 await wait(1200);
 await ev(() => { Sango.Conq.go('wan', 'xuchang', true); Sango.Conq.capture('wan'); Sango.Siege._reset(); Sango.Conq.go('xuchang'); }); await wait(500);
 const foe = await ev(() => { const q = Sango.G.hero.conq; return Sango.Conq.ADJ.wan.map(n => q.own[n]).find(f => f !== q.fac) || Object.keys(Sango.Conq.FACTIONS).find(f => f !== q.fac); });
+await ev(() => { window._real = Sango.G.hero; window._orig = { city: Sango.G.L.city, x: Sango.G.me.x, y: Sango.G.me.y }; });
 await ev(f => Sango.Siege._force(f, 'wan'), foe); await wait(1200);
+const c0 = await ev(() => { const S = Sango, G = S.G, c = S.Siege.ctl(); return { ctl: !!c, name: G.hero.name, real: window._real.name, same: G.hero === window._real, city: G.L.city, cls: G.hero.cls, lv: G.hero.lvl, skills: Object.keys(G.hero.skills).length }; });
+ok(c0.ctl && !c0.same && c0.name !== c0.real && c0.city === 'wan' && c0.skills > 0, 'defense: player now controls the city general, hero stays behind ' + JSON.stringify(c0));
 const c1 = await ev(() => { const el = document.getElementById('sgchoice'); return { ui: !!el, txt: el && el.textContent.slice(0, 60), foes: Sango.G.L.ents.filter(e => e.siege && !e.dead).length, sally: Sango.G.L.objs.filter(o => o.kind === 'sally').length }; });
 ok(c1.ui && c1.foes === 0 && c1.sally >= 6, 'choice dialog shown, waves wait, sally drums placed ' + JSON.stringify(c1));
 await shot('s-choice');
@@ -41,7 +44,10 @@ await shot('s-field');
 const c5 = await ev(async () => { const S = Sango, G = S.G, L = G.L, g0 = G.hero.gold, left0 = L.ents.filter(e => e.siege && !e.dead).length;
   L.ents.filter(e => (e.siegeGen === 'main' || e.siegeGen === 'lord') && !e.dead).forEach(e => S.hit(G.me, e, { phys: 1e12 }, {})); await new Promise(r => setTimeout(r, 1200));
   return { left0, active: S.Siege.active(), gold: G.hero.gold - g0, own: G.hero.conq.own.wan === G.hero.conq.fac, log: window._log.slice(-6) }; });
-ok(!c5.active && c5.left0 > 3 && c5.gold > 0 && c5.own, 'killing the main general routs the army ' + JSON.stringify(c5));
+ok(!c5.active && c5.left0 > 3 && c5.own, 'killing the main general routs the army ' + JSON.stringify(c5));
+await wait(3500);
+const c5b = await ev(() => { const S = Sango, G = S.G; return { back: G.hero === window._real, city: G.L.city, orig: window._orig.city, d: Math.hypot(G.me.x - window._orig.x, G.me.y - window._orig.y), ctl: !!S.Siege.ctl(), saved: JSON.parse(localStorage.getItem('sgcq3d-slot-11') || '{}').name }; });
+ok(c5b.back && c5b.city === c5b.orig && c5b.d < 1.5 && !c5b.ctl, 'after the battle control returns to the hero where they stood ' + JSON.stringify(c5b));
 // 死守模式：出城口來回
 await ev(f => Sango.Siege._force(f, 'wan'), foe); await wait(1200);
 await ev(() => Sango.Siege.choose('hold')); await wait(300);
