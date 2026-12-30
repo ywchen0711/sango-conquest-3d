@@ -21,7 +21,7 @@ const r0 = await ev(() => ({ count: Sango.Roster.count, wander: Sango.Roster.wan
 ok(r0.count === 800 && r0.wander >= 50, 'roster has 800 generals incl. wanderers ' + JSON.stringify(r0));
 await ev(() => { const S = Sango; S.Elites.wanderP = 1; S.Conq.go('wan', 'xuchang', true); }); await wait(1500);
 const e1 = await ev(() => { const S = Sango, L = S.G.L, cx = L.w / 2, cy = L.h / 2; const g = L.ents.filter(e => e.roamGen && !e.dead); const guards = L.ents.filter(e => e.roamGuard && !e.dead).length;
-  const sol = L.ents.find(e => e.kind === 'mon' && !e.dead && e._hard && !e.roamGen && !e.roamGuard && !e.deputy && !e.cityBoss && !e.fort && !e.siegeObj && e.speed);
+  const sol = L.ents.find(e => e.kind === 'mon' && !e.dead && e._hard && !e.roamGen && !e.lair && !e.roamGuard && !e.deputy && !e.cityBoss && !e.fort && !e.siegeObj && e.speed);
   return { n: g.length, names: g.map(e => e.name), wand: g.filter(e => e.wanderer).length, out: g.every(e => Math.max(Math.abs(e.x - cx), Math.abs(e.y - cy)) >= 10), guards, hpx: sol ? +(g[0].maxHp / sol.maxHp).toFixed(1) : 0, hardMul: S.Elites.HARD.hp, moves: g.map(e => S.Gens.movesOf(e.tag).length) }; });
 ok(e1.n >= 2 && e1.wand === 1 && e1.out && e1.guards >= 4 && (e1.hpx >= 3 || e1.hpx === 0), 'enemy city has roaming generals (with guards) outside the walls ' + JSON.stringify(e1));
 const p1 = await ev(async () => { const S = Sango, L = S.G.L, g = L.ents.find(e => e.roamGen && !e.dead && !e.wanderer); S.G.me.x = 3; S.G.me.y = 3; const x0 = g.x, y0 = g.y; await new Promise(r => setTimeout(r, 3000)); return { moved: +Math.hypot(g.x - x0, g.y - y0).toFixed(1), awake: g.awake }; });

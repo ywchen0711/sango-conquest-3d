@@ -191,8 +191,10 @@
       var side = Math.abs(gx - cx) / (W / 2) > Math.abs(gy - cy) / (H / 2) ? (gx > cx ? 'e' : 'w') : (gy > cy ? 's' : 'n');
       var ox = side === 'e' ? cx + HW + 4 : side === 'w' ? cx - HW - 4 : cx, oy = side === 's' ? cy + HW + 4 : side === 'n' ? cy - HW - 4 : cy;
       carve(gx, gy, ox, oy); carve(ox, oy, cx, cy);
-      var inx = gx + Math.sign(cx - gx) * 3 * (Math.abs(gx - cx) > 10 ? 1 : 0), iny = gy + Math.sign(cy - gy) * 3 * (Math.abs(gy - cy) > 10 ? 1 : 0);
+      var gl = Math.max(1, Math.hypot(ox - gx, oy - gy)), inx = Math.round(gx + (ox - gx) / gl * 3), iny = Math.round(gy + (oy - gy) / gl * 3);   // 沿著路往內 3 格
       L.gates[nb] = { x: inx, y: iny };
+      var gl2 = Math.max(1, Math.hypot(gx - ox, gy - oy)), gs = Math.min(gl2 - 3, 30);   // 攻城兵出發點：城外約 30 格的路上
+      (L.gateNear = L.gateNear || {})[nb] = { x: Math.round(ox + (gx - ox) / gl2 * gs), y: Math.round(oy + (gy - oy) / gl2 * gs) };
       L.objs.push({ kind: 'road', x: gx + 0.5, y: gy + 0.5, to: nb, city: 1, side: id });
     });
     // 城牆：四面各留一個三格寬的城門口

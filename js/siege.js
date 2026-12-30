@@ -269,7 +269,7 @@
     });
   }
   function outside(L, src) {
-    var g0 = L.gates[src], best = null, bd = 1e9;
+    var g0 = (L.gateNear && L.gateNear[src]) || L.gates[src], best = null, bd = 1e9;
     (L.fortGates || []).forEach(function (g) { if (!g.mine) return; var d = g0 ? Math.hypot(g.x - g0.x, g.y - g0.y) : 0; if (d < bd) { bd = d; best = g; } });
     if (!best) return null;
     var P = gatePts(L, best); if (!P) return null;
@@ -289,7 +289,7 @@
   // ---- 敵將 ----
   var GEN_TYPE = { cav: 'hcav', bow: 'hbow', str: 'strat', gen: 'halb', man: 'rattan' };
   function spawnGeneral(role, name) {
-    var L = cur.L, g0 = L.gates[cur.src]; if (!g0) return null;
+    var L = cur.L, g0 = (L.gateNear && L.gateNear[cur.src]) || L.gates[cur.src]; if (!g0) return null;
     var d = S.Off && S.Off.data ? S.Off.data(name) : { type: 'gen', w: 75 };
     var lv = L.mlvl + (role === 'main' ? 3 : role === 'lord' ? 4 : 2);
     var e = S.spawnMonster(L, soldierType(cur.fac, GEN_TYPE[d.type] || 'halb'), g0.x + 0.5, g0.y + 0.5, { mlvl: lv, elite: 'champion' });
@@ -382,7 +382,7 @@
     var n = Math.min(Sg.HARD.cap + Math.floor(pw / 3), Sg.HARD.base + Math.floor(L.mlvl / 8) + cur.wave * 3 + Math.floor(pw / 3)) + (cur.mode === 'sortie' ? 2 : 0);
     var gates = Object.keys(L.gates), kinds = ['spear', 'halb', 'shield', 'bow', 'xbow', 'cav', 'spear', 'bow'];
     for (var i = 0; i < n; i++) {
-      var gk = i < n * 0.6 || gates.length < 2 ? cur.src : gates[Math.floor(Math.random() * gates.length)], g = L.gates[gk];
+      var gk = i < n * 0.6 || gates.length < 2 ? cur.src : gates[Math.floor(Math.random() * gates.length)], g = (L.gateNear && L.gateNear[gk]) || L.gates[gk];
       var x = g.x + 0.5 + (Math.random() - 0.5) * 3, y = g.y + 0.5 + (Math.random() - 0.5) * 3;
       if (L.solid(x, y) || !L.walk(Math.floor(y) * L.w + Math.floor(x))) { x = g.x + 0.5; y = g.y + 0.5; }
       var e = S.spawnMonster(L, soldierType(cur.fac, kinds[Math.floor(Math.random() * kinds.length)]), x, y, { mlvl: L.mlvl, elite: Math.random() < 0.15 ? 'champion' : null });

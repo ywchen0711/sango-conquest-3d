@@ -41,5 +41,13 @@ const k1 = await ev(async () => { const S = Sango, G = S.G, L = G.L, h = G.hero;
   for (const lair of L.lairs) { const g0 = h.gold; lair.ents.forEach(e => { if (!e.dead) S.hit(G.me, e, { phys: 1e13 }, {}); }); await new Promise(r => setTimeout(r, 1500)); out[lair.kind] = { done: !!lair.done, gold: h.gold - g0 }; }
   const camp = L.lairs.find(a => a.kind === 'camp'); G.interact(camp.chest); out.chestOpen = !!camp.chest.open; return out; });
 ok(k1.camp.done && k1.cave.done && k1.camp.gold > 200 && k1.cave.gold > 200 && k1.chestOpen, 'clearing a lair pays out and unlocks the chest ' + JSON.stringify(k1));
+// 大中小寨：大寨約小寨 16 倍大，敵人更多更強
+const sz = await ev(() => { const S = Sango, G = S.G, C = S.Conq, out = {}; S.Lairs.P.cave = 0;
+  for (const s of ['small', 'mid', 'big']) { S.Lairs.force = s; let L = null; for (const id of ['puyang', 'xuchang', 'luoyang', 'ye']) { L = C.make(id, 0); if (L.lairs[0] && L.lairs[0].size === s) break; }
+    const a = L.lairs[0]; if (!a || a.size !== s) { out[s] = null; continue; } L.city = L.city || 'x'; L.lairSpawned = 0; G.L.ents = G.L.ents; const keep = G.L; S.Lairs.spawn(L);
+    const boss = a.ents.find(e => e.lairBoss); out[s] = { side: a.r * 2 + 1, n: a.ents.length, lt: a.ents.filter(e => /副頭目/.test(e.name)).length, lv: a.lv, bossHp: Math.round(boss.maxHp), chests: a.chests.length, boss: boss.name }; }
+  S.Lairs.force = null; return out; });
+const ar = sz.small && sz.big ? (sz.big.side / sz.small.side) ** 2 : 0;
+ok(sz.small && sz.mid && sz.big && ar > 14 && ar < 17 && sz.big.n > sz.mid.n && sz.mid.n > sz.small.n && sz.big.lv > sz.mid.lv && sz.mid.lv > sz.small.lv && sz.big.bossHp > sz.small.bossHp * 1.8 && sz.big.lt >= 4 && /寨主/.test(sz.big.boss), 'small / mid / big camps: big is ~16x the area with more, stronger enemies ' + JSON.stringify({ area: +ar.toFixed(1), ...sz }));
 ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
 await b.close();

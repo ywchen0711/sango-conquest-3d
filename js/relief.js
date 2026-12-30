@@ -1167,9 +1167,88 @@
     }
     L.rnd = rnd; L.reach = d;
     return L;
-  };
+  };  var makeSmall = R.make;
+  R.make = function () { return R.upscale(makeSmall.apply(this, arguments)); };
+
 
   // ======================= 高度查詢 =======================
+  // ---- 地圖放大：照原樣生成後，長寬各放大 R.SCALE 倍（面積 4 倍）----
+  //   高度用內插（坡變緩、不會變成方塊階梯），材質與牆用最近的格子；樹、地標、寶箱、怪物位置跟著放大，再補一些樹和怪
+  R.SCALE = 2;
+  R.upscale = function (L, f) {
+    f = f || R.SCALE; if (f <= 1) return L;
+    var W0 = L.w, H0 = L.h, W = W0 * f, H = H0 * f, N = new S.Level(W, H), Z0 = L.z, M0 = L.mat, T0 = L.tiles;
+    var Z = N.z = new Uint8Array(W * H), MT = N.mat = new Uint8Array(W * H), TL = N.tiles, rnd = L.rnd || Math.random;
+    function I0(x, y) { return Math.max(0, Math.min(H0 - 1, y)) * W0 + Math.max(0, Math.min(W0 - 1, x)); }
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var sx = (x + 0.5) / f - 0.5, sy = (y + 0.5) / f - 0.5, ix = Math.floor(sx), iy = Math.floor(sy), tx = sx - ix, ty = sy - iy;
+      var n0 = I0(Math.floor(x / f), Math.floor(y / f)), i = y * W + x, t = T0[n0];
+      MT[i] = M0[n0]; TL[i] = t === 3 ? 0 : t;
+      var a = I0(ix, iy), b = I0(ix + 1, iy), c = I0(ix, iy + 1), d = I0(ix + 1, iy + 1);
+      // 牆、水、高台邊（高低差大）保持原樣，其他用內插
+      var zs = [Z0[a], Z0[b], Z0[c], Z0[d]], mn = Math.min.apply(null, zs), mx = Math.max.apply(null, zs);
+      if (t === 2 || t === 1 || mx - mn > 3 || M0[n0] === M.water || M0[n0] === M.lava) Z[i] = Z0[n0];
+      else Z[i] = Math.round(Z0[a] * (1 - tx) * (1 - ty) + Z0[b] * tx * (1 - ty) + Z0[c] * (1 - tx) * ty + Z0[d] * tx * ty);
+    }
+    var pts = [];
+    for (var k in L) {                                     // 其他欄位照抄；{x,y} 座標放大
+      if (!L.hasOwnProperty(k) || k === 'w' || k === 'h' || k === 'tiles' || k === 'seen' || k === 'z' || k === 'mat' || k === 'shade' || k === 'reach') continue;
+      var v = L[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.x === 'number' && typeof v.y === 'number' && Object.keys(v).length <= 3) { N[k] = Object.assign({}, v, { x: Math.floor(v.x * f), y: Math.floor(v.y * f) }); pts.push(k); }
+      else if (N[k] === undefined || !Array.isArray(v) || v.length) N[k] = v;
+    }
+    function sc(v) { return Math.floor(v) * f + (v - Math.floor(v)) * f; }
+    function freeNear(x, y) { for (var r = 0; r < 4; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) { var qx = Math.floor(x) + dx, qy = Math.floor(y) + dy; if (qx > 0 && qy > 0 && qx < W - 1 && qy < H - 1 && TL[qy * W + qx] === 0) return { x: qx, y: qy }; } return null; }
+    // 物件：放大座標，落在牆裡就找旁邊的空格
+    N.objs = L.objs.map(function (o) {
+      var q = Object.assign({}, o); q.x = sc(o.x) + (o.x % 1 ? 0.5 * (f - 1) : 0); q.y = sc(o.y) + (o.y % 1 ? 0.5 * (f - 1) : 0);
+      if (q.x > W - 1.5) q.x = W - 1.5; if (q.y > H - 1.5) q.y = H - 1.5;
+      if (o.kind !== 'mark' && o.kind !== 'road' && N.solid(q.x, q.y)) { var p = freeNear(q.x, q.y); if (p) { q.x = p.x + 0.5; q.y = p.y + 0.5; } }
+      return q;
+    });
+    // 道具：地標重算佔地；一般樹木放大後再補種
+    var LMD = R.LM || {};
+    N.props = [];
+    L.props.forEach(function (p) {
+      var q = Object.assign({}, p); q.x = p.x * f; q.y = p.y * f;
+      if (p.lm && LMD[p.kind]) {
+        q.x = p.x * f + (f - 1) / 2; q.y = p.y * f + (f - 1);
+        var D = LMD[p.kind];
+        for (var fy = 0; fy < D.foot; fy++) for (var fx = 0; fx < Math.max(1, Math.round(D.w) - (D.w > 2 ? 1 : 0)); fx++) { var X = Math.round(q.x + 0.5 - D.w / 2) + fx, Y = Math.round(q.y) - fy; if (X >= 0 && Y >= 0 && X < W && Y < H) TL[Y * W + X] = 3; }
+        q.x = Math.round(q.x); q.y = Math.round(q.y); N.props.push(q); return;
+      }
+      if (p.lm) { N.props.push(q); return; }
+      var i = q.y * W + q.x; if (TL[i] !== 0) return;
+      TL[i] = 3; N.props.push(q);
+      for (var e = 0; e < 2; e++) if (rnd() < 0.55) {          // 補種
+        var x2 = q.x + Math.floor(rnd() * f * 2) - 1, y2 = q.y + Math.floor(rnd() * f * 2) - 1, j = y2 * W + x2;
+        if (x2 > 1 && y2 > 1 && x2 < W - 2 && y2 < H - 2 && TL[j] === 0 && MT[j] === MT[i]) { TL[j] = 3; N.props.push({ kind: p.kind, x: x2, y: y2, v: Math.floor(rnd() * 4) }); }
+      }
+    });
+    // 怪物：位置放大，數量加倍（首領不加）
+    N.spawns = [];
+    (L.spawns || []).forEach(function (s0) {
+      var q = Object.assign({}, s0); q.x = s0.x * f; q.y = s0.y * f;
+      var p = freeNear(q.x, q.y); if (p) { q.x = p.x; q.y = p.y; } N.spawns.push(q);
+      if (s0.sideBoss || s0.elite === 'unique') return;
+      for (var t2 = 0; t2 < f * f - 1; t2 += 2) {
+        var p2 = freeNear(q.x + Math.floor((rnd() - 0.5) * f * 6), q.y + Math.floor((rnd() - 0.5) * f * 6));
+        if (p2) { var c2 = Object.assign({}, s0); c2.x = p2.x; c2.y = p2.y; N.spawns.push(c2); }
+      }
+    });
+    pts.forEach(function (k) { var v = N[k]; if (N.solid(v.x + 0.5, v.y + 0.5)) { var p = freeNear(v.x, v.y); if (p) { v.x = p.x; v.y = p.y; } } });
+    // 影子、最高點、可走範圍重算
+    N.zmax = 0; for (i = 0; i < W * H; i++) if (Z[i] > N.zmax) N.zmax = Z[i];
+    var SH = N.shade = new Uint8Array(W * H);
+    for (y = 1; y < H; y++) for (x = 1; x < W; x++) {
+      var zc = Z[y * W + x], s2 = 0;
+      for (var kk = 1; kk <= 12 && x - kk >= 0 && y - kk >= 0; kk++) { var over = Z[(y - kk) * W + x - kk] - zc - kk * 1.1; if (over > s2) s2 = over; }
+      SH[y * W + x] = Math.min(3, Math.ceil(s2 / 2));
+    }
+    var st = N.start || { x: 4, y: H >> 1 };
+    N.reach = N.dist(Math.floor(st.x), Math.floor(st.y));
+    return N;
+  };
   R.zAt = function (L, x, y) {
     var xi = Math.floor(x), yi = Math.floor(y);
     if (!L.z || xi < 0 || yi < 0 || xi >= L.w || yi >= L.h) return 0;
