@@ -1403,6 +1403,7 @@
     G.save(); renderPanel();
   });
   $('btn-auto').addEventListener('click', function () { toggle('auto'); });
-  S.storeInit().then(showTitle);
+  // 等所有腳本（名將對決、群雄戰記）載入完再畫標題，不然網路慢時入口按鈕會不見
+  S.storeInit().then(function () { if (document.readyState === 'complete') showTitle(); else window.addEventListener('load', showTitle); });
   requestAnimationFrame(frame);
 })(window.Sango);

@@ -492,3 +492,12 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 #siegehud small { display: block; color: #b8a888; font-size: 11px; margin-top: 2px; }
 #siegehud .ord span { margin: 0 2px; color: #c8b898; }
 #siegehud .ord span.ok { color: #9ad08a; }
+/* 天下地圖 3D */
+.cmap3hold { width: 100%; }
+.cmap3 { position: relative; width: 100%; aspect-ratio: 880 / 620; }
+.cmap3 canvas { width: 100%; height: 100%; display: block; border-radius: 4px; background: radial-gradient(#2a3038, #14161a); }
+.c3lbl { position: absolute; inset: 0; pointer-events: none; }
+.c3lbl .c3 { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; font-size: 11px; padding: 1px 5px; background: rgba(20,16,12,.78); color: #e0d4b0; border: 1px solid; border-radius: 3px; cursor: default; white-space: nowrap; }
+.c3lbl .c3.mine { color: #ffe090; cursor: pointer; font-weight: bold; }
+.c3lbl .c3.can { color: #ffb0a0; }
+.c3lbl .c3.here { box-shadow: 0 0 6px #ffe080; }
