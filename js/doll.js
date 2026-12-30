@@ -154,7 +154,7 @@
   S.dollSig = function (h) {
     var e = h.equip || {}, w = e.weapon;
     var lk = function (it) { return it && it.lg && it.lg.look ? (it.lg.look.metal || '') + (it.lg.look.wood || '') + (it.lg.look.gem || '') : ''; };
-    return [h.cls, w ? w.kind + tierOf(w) + (w.q === 'unique' ? 'u' : '') + lk(w) : '-', lk(e.armor), lk(e.helm), tierOf(e.armor), tierOf(e.helm), tierOf(e.offhand), tierOf(e.gloves), tierOf(e.boots)].join(',');
+    return [h.cls, w ? w.kind + tierOf(w) + (w.q === 'unique' ? 'u' : '') + lk(w) : '-', lk(e.armor), lk(e.helm), tierOf(e.armor), tierOf(e.helm), tierOf(e.offhand), tierOf(e.gloves), tierOf(e.boots), tierOf(e.belt), e.amulet ? e.amulet.q : '-', w ? w.q : '-', ['weapon', 'armor', 'helm', 'offhand', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'].filter(function (k) { return e[k] && /unique|set|runeword/.test(e[k].q); }).length].join(',');
   };
   // anim: { kind: 'melee'|'ranged'|'cast', p: 0..1 }；回傳 40×40 canvas (面向右)，c.foot = 腳底在畫布的比例
   S.dollImg = function (h, frame, anim, tint) {

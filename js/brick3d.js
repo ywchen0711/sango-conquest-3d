@@ -238,7 +238,9 @@
     if (L.armor === 'plate') { body.add(box(1.0, .7, .05, mat(main), 0, 2.05, .33)); body.add(box(.12, .5, .06, metal(O.shade(L.metal || '#8a8e96', .2)), 0, 2.05, .37)); [-1, 1].forEach(function (s) { var pa = sph(.32, metal(O.shade(L.metal || '#8a8e96', .1)), s * .66, 2.6, 0); pa.scale.y = .6; body.add(pa); }); }
     else if (L.armor === 'bare') { body.add(box(1.3, .25, .66, mat(main), 0, 2.6, 0)); body.add(box(.03, .5, .02, mat(O.shade(L._skin, -.2)), 0, 2.05, .33)); }
     else { body.add(box(1.25, .22, .66, mat(sub), 0, 2.62, 0)); body.add(box(.16, .9, .02, mat(O.shade(main, .12)), 0, 2.05, .33)); if (L.armor === 'leather') [-1, 1].forEach(function (s) { body.add(box(.4, .2, .7, mat(O.shade(main, -.1)), s * .55, 2.68, 0)); }); }
-    body.add(box(1.5, .12, .8, mat(L.belt || '#5a4030'), 0, 1.5, 0)); body.add(box(.16, .1, .04, metal('#b8a060'), 0, 1.5, .41));
+    body.add(box(1.5, .12, .8, mat(L.belt || '#5a4030'), 0, 1.5, 0)); body.add(box(.16, .1, .04, metal(L.buckle || '#b8a060'), 0, 1.5, .41));
+    if (L.amulet) { var ch = mesh(new T.TorusGeometry(.3, .025, 4, 16, Math.PI), metal('#c8a848'), 0, 2.55, .36); ch.rotation.z = Math.PI; body.add(ch); body.add(mesh(new T.OctahedronGeometry(.1), mat(L.amulet, { emissive: new T.Color(L.amulet), emissiveIntensity: .6 }), 0, 2.22, .42)); }
+    if (L.aura) { var au = mesh(new T.TorusGeometry(.95, .05, 6, 32), new T.MeshBasicMaterial({ color: L.aura, transparent: true, opacity: .7 }), 0, .05, 0); au.rotation.x = Math.PI / 2; root.add(au); }
     if (L.scarf) { body.add(box(1.0, .2, .72, mat(L.scarf), 0, 2.78, 0)); var sc = box(.25, .7, .05, mat(L.scarf), .25, 2.4, .38); sc.rotation.z = .2; body.add(sc); }
     if (L.cape) { var cp = box(1.4, 1.9, .05, mat(L.cape, { side: T.DoubleSide }), 0, 1.85, -.45); cp.rotation.x = .12; body.add(cp); }
     if (L.wing && !mounted) var bw = wings(body, L);
@@ -303,6 +305,19 @@
     return SR;
   }
   B.canSnap = function () { return !!snapRig(); };
+  // 任意模型（動物、器械）的整身截圖：make() 回傳 Object3D，key 用來快取
+  B.snapModel = function (key, make, opts) {
+    opts = opts || {}; var w = opts.w || 96, h = opts.h || 96, k = 'model|' + key + '|' + w + 'x' + h + '|' + (opts.angle || 0);
+    if (snapCache[k]) return snapCache[k];
+    if (!snapRig()) return null;
+    var fig = make(); SS.add(fig); fig.rotation.y = opts.angle != null ? opts.angle : .7; fig.updateMatrixWorld(true);
+    var cam = new T.PerspectiveCamera(26, w / h, .1, 200), tgt = new T.Vector3(), box = new T.Box3().setFromObject(fig), sz = box.getSize(new T.Vector3()); box.getCenter(tgt);
+    var dist = Math.max(sz.y, sz.x * h / w, sz.z * .8) / 2 / Math.tan(13 * Math.PI / 180) * 1.15; cam.position.set(tgt.x + dist * .12, tgt.y + dist * .3, tgt.z + dist); cam.lookAt(tgt);
+    SR.setPixelRatio(1); SR.setSize(w, h, false); SR.setClearColor(opts.bg || '#000000', opts.bg ? 1 : 0); SR.render(SS, cam);
+    var out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d').drawImage(SR.domElement, 0, 0);
+    SS.remove(fig);
+    return (snapCache[k] = out);
+  };
   B.snap = function (look, opts) {
     opts = opts || {};
     if (opts.yellow === undefined) opts.yellow = O.yellowSkin !== false;

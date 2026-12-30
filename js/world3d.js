@@ -170,22 +170,11 @@
 
   // ─── 地圖物件 ───
   function objMesh(L, o) {
-    var b = B.Builder();
-    if (o.kind === 'tunnel') { for (var wi = 0; wi < 8; wi++) { var wa = wi / 8 * 6.283; b.add('box', '#7e7a70', Math.cos(wa) * .42, 0, Math.sin(wa) * .42, .26, .4, .26, wa); } b.add('cyl', '#101418', 0, .05, 0, .6, .36, .6); b.add('box', '#4a3422', -.5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', .5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', 0, 1.35, 0, 1.1, .08, .1); b.add('prism', '#5a3a2a', 0, 1.45, 0, 1.3, .35, .8); }
-    else if (o.kind === 'road') { b.add('box', '#4a3020', 0, 0, 0, .12, 1.1, .12); b.add('box', '#8a6a40', 0, .75, .02, .9, .3, .06); }
-    else if (o.kind === 'chest') { var cc = o.rare ? '#8a3a2a' : '#7a5030'; b.add('box', cc, 0, 0, 0, .7, .4, .45); if (!o.open) b.add('box', O.shade(cc, .1), 0, .4, 0, .72, .18, .47); else { b.tilt(-1.1, 0, function () { b.add('box', O.shade(cc, .1), 0, .4, -.22, .72, .1, .47); }); } b.add('box', '#b8963a', 0, .3, .23, .1, .14, .03); }
-    else if (o.kind === 'shrine') { var sc = o.used ? '#606068' : (S.SHRINES[o.shrine] || {}).color || '#7a9ab0'; b.add('box', '#8a8a84', 0, 0, 0, .8, .25, .8); b.add('box', '#9a9a94', 0, .25, 0, .4, .9, .4); b.add('sph', sc, 0, 1.25, 0, .4, .4, .4, 0, o.used ? null : { glow: .8 }); }
-    else if (o.kind === 'fire') { for (var i = 0; i < 7; i++) { var a = i / 7 * 6.283; b.add('box', '#7e7a70', Math.cos(a) * .35, 0, Math.sin(a) * .35, .2, .14, .2, a); } b.add('cone', '#d8702a', 0, .05, 0, .35, .6, .35, 0, { glow: 1.4 }); }
-    else if (o.kind === 'waypoint' || o.kind === 'portal') { b.add('cyl', '#6a6a74', 0, 0, 0, 1.2, .2, 1.2); b.add('cyl', o.town ? '#4a6a9a' : '#5a4a8a', 0, .2, 0, .9, .05, .9, 0, { glow: .8 }); }
-    else if (o.kind === 'exit' || o.kind === 'up' || o.kind === 'sidedoor') { b.add('box', '#4a4038', 0, 0, 0, 1.4, 1.3, .4); b.add('box', '#0a0806', 0, 0, .05, .8, 1.0, .35); }
-    else if (o.kind === 'npc' && o.chest) { b.add('box', o.shared ? '#4a5a8a' : '#8a6a30', 0, 0, 0, .7, .5, .5); b.add('box', '#5a5a60', 0, .5, 0, .74, .12, .54); }
-    else if (o.kind === 'npc') {
+    if (o.kind === 'npc' && !o.chest) {
       var f = B.cachedFigure(L3.look(o.sprite || 'strategist', o.pal, o.name, { side: 0 }));
       f.scale.setScalar(.3); f.userData.isFig = 1; return f;
     }
-    else return null;
-    var g = b.build(); g.traverse(function (m) { if (m.isInstancedMesh) { m.castShadow = true; m.receiveShadow = true; } });
-    return g;
+    return L3.objModel(o);
   }
   function objKey(o) { return o.kind + '|' + (o.open ? 1 : 0) + (o.used ? 1 : 0); }
 

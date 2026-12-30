@@ -456,7 +456,7 @@
     var sp = S.L3.itemSpec(it); if (!sp) return null;
     return [sp, JSON.stringify(sp) + '|' + (it.sockets || 0) + ':' + (it.runes || []).length + (it.q === 'runeword' ? 'rw' : '')];
   }
-  S.itemIconCanvas3 = function (it) { var kk = key3(it); return kk ? canvas3d(it, kk[0], kk[1]) : null; };
+  S.itemIconCanvas3 = function (it) { if (!it) return null; var kk = key3(it); return kk ? canvas3d(it, kk[0], kk[1]) : null; };
   S.itemIconURL = function (it) {
     var u3 = icon3d(it); if (u3) return u3;
     var c = S.itemIconCanvas(it);

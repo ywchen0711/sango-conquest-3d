@@ -35,6 +35,7 @@
   };
   L3.ANIMALS = { wolf: 1, boar: 1, bear: 1, deer: 1, tiger: 1, snake: 1, elephant: 1 };
   // e: 實體（或 {sprite, pal, id, side, general, name}）；hero：主角用職業
+  L3.BASE = BASE;
   L3.look = function (sprite, pal, seed, opts) {
     opts = opts || {};
     var b = BASE[sprite] || BASE.spear, h = hsh(seed || sprite);
@@ -97,7 +98,9 @@
       L.steel = (lk && lk.metal) || D_METAL[wt]; L.wood = (lk && lk.wood) || D_WOOD[wt]; L.gold = wt >= 2 ? '#d8b040' : '#8a8478';
       L.gem = (lk && lk.gem) || D_GEM[wt];
       if (w.kind === 'spear') L.pennant = w.q === 'unique' ? '#d8a040' : '#a83030';
-      if (w.q === 'unique' || w.q === 'set') L.runeBlade = w.q === 'unique' ? '#d8a040' : '#6ab07a';
+      if (w.q === 'unique' || w.q === 'set' || w.q === 'runeword') L.runeBlade = w.q === 'unique' ? '#d8a040' : w.q === 'set' ? '#6ab07a' : '#c8a870';
+      if (w.q === 'rare' && !(lk && lk.gem)) L.gem = '#d8b830';
+      if (w.q === 'magic' && !(lk && lk.gem)) L.gem = '#5a78d8';
     } else if (h.equip) { L.weapon = L.weapon === 'tome' ? 'tome' : null; }
     var at = dTier(e.armor), alk = dLook(e.armor);
     if (at >= 0) {
@@ -116,6 +119,11 @@
     var gt = dTier(e.gloves); if (gt >= 0) L.glove = D_GLOVE[gt];
     var bt = dTier(e.boots); if (bt >= 0) L.boots = D_BOOT[bt];
     var st = dTier(e.offhand); if (st >= 0 && !L.mount) L.shield = D_SHIELD[st][0]; else if (h.equip) L.shield = null;
+    var blt = dTier(e.belt); if (blt >= 0 && !robe) { L.belt = ['#7a5434', '#5a3a1c', '#4a4a52', '#6a5020'][blt]; L.buckle = blt >= 2 ? '#d8b040' : '#a8a8a8'; }
+    if (e.amulet) L.amulet = { normal: '#40a070', magic: '#6080ff', rare: '#f0d030', unique: '#f08a28', set: '#4cb84c', runeword: '#c8a870' }[e.amulet.q] || '#40a070';
+    // 穿了三件以上的傳奇／套裝／符文之語：腳下一圈光（套裝多就綠、不然金）
+    var fancy = ['weapon', 'armor', 'helm', 'offhand', 'gloves', 'boots', 'belt', 'amulet', 'ring1', 'ring2'].filter(function (k) { return e[k] && /unique|set|runeword/.test(e[k].q); });
+    if (fancy.length >= 3) L.aura = fancy.filter(function (k) { return e[k].q === 'set'; }).length * 2 > fancy.length ? '#6ab07a' : '#d8a848';
     return L;
   };
   // 物品 → 3D 圖示的規格（和紙娃娃同一套顏色，所以背包裡看到的就是穿上去的樣子）
@@ -168,6 +176,7 @@
   // ─── 動物 ───
   function q(m, w, h, d, x, y, z) { return B.box(w, h, d, m, x, y, z); }
   L3.animal = function (sprite, pal) {
+    if (BEAST_PLAN[sprite]) return L3.beast(sprite, pal);
     var A = Object.assign({}, S.ANIMAL_PALETTES[sprite] || {}, pal || {});
     var g = new T.Group(), legs = [], mat = B.mat;
     var body = new T.Group(); g.add(body);
@@ -225,11 +234,83 @@
     B.compact(g); g.userData.body = g.children[0];
     return g;
   };
+  // ─── 異獸（b_*）：五種體型 ───
+  var BEAST_PLAN = { b_golem: 'hulk', b_ogre: 'hulk', b_ape: 'hulk', b_treant: 'hulk', b_mammoth: 'quad', b_beetle: 'bug', b_spider: 'bug', b_scorpion: 'bug', b_centipede: 'worm', b_mantis: 'bug', b_hornbug: 'bug',
+    b_bat: 'fly', b_wraith: 'fly', b_slime: 'blob', b_jelly: 'blob', b_mushroom: 'blob', b_urchin: 'blob', b_crystal: 'blob', b_flame: 'blob', b_toad: 'quad', b_raptor: 'quad', b_hydra: 'quad' };
+  Object.keys(BEAST_PLAN).forEach(function (k) { L3.ANIMALS[k] = 1; });
+  L3.beast = function (sprite, pal) {
+    var P = pal || {}, mat = B.mat, kind = sprite.slice(2), plan = BEAST_PLAN[sprite] || 'quad';
+    var cA = mute(P.a || '#7a8a6a', .15), cB = mute(P.b || O.shade(cA, -.3), .15), cC = mute(P.c || O.shade(cA, .25), .15), eye = mute(P.e || '#f8e060', .2);
+    var mA = mat(cA), mB = mat(cB), mC = mat(cC), mE = mat(eye, { emissive: new T.Color(eye), emissiveIntensity: .7 }), dark = mat('#2a221c');
+    var g = new T.Group(), body = new T.Group(), head = new T.Group(), legs = []; g.add(body); body.add(head);
+    function leg(x, z, len, w, m, tilt) { var lg = new T.Group(); lg.position.set(x, len, z); var seg = q(m || mB, w, len, w, 0, -len / 2, 0); lg.add(seg); if (tilt) lg.rotation.z = tilt; body.add(lg); legs.push(lg); return lg; }
+    function eyes(y, z, sp, n) { (n || [-1, 1]).forEach(function (s) { head.add(q(mE, .12, .12, .06, s * sp, y, z)); }); }
+    if (plan === 'hulk') {          // 雙足巨物：魔像、食人魔、巨猿、樹精
+      var wid = kind === 'golem' ? 1.5 : 1.3, rock = kind === 'golem', tree = kind === 'treant';
+      body.add(q(mA, wid, 1.5, 1.0, 0, 2.2, 0)); body.add(q(mC, wid * .7, .8, .1, 0, 2.3, .52));
+      if (rock) for (var r = 0; r < 5; r++) body.add(q(mB, .35, .3, .3, (r % 3 - 1) * .45, 1.7 + (r % 2) * .9, .5));
+      if (tree) for (var br = 0; br < 4; br++) { var b2 = q(mat('#5a7a3a'), .5, .5, .5, (br - 1.5) * .5, 3.2 + (br % 2) * .3, -.1); body.add(b2); }
+      head.position.set(0, 3.15, .15); head.add(q(kind === 'ape' ? mB : mA, .8, .7, .7, 0, 0, 0)); if (kind === 'ape') head.add(q(mC, .6, .4, .2, 0, -.1, .38)); eyes(.08, .36, .2);
+      if (kind === 'ogre') [-1, 1].forEach(function (s) { var tk = B.cone(.06, .25, mat('#e8e0c8'), s * .2, -.25, .38, 5); head.add(tk); });
+      [-1, 1].forEach(function (s) { var arm = new T.Group(); arm.position.set(s * (wid / 2 + .3), 2.8, 0); arm.add(q(mA, .5, 1.6, .5, 0, -.8, 0)); arm.add(q(mB, .6, .5, .6, 0, -1.7, .05)); arm.rotation.z = s * .12; body.add(arm); });
+      leg(-.35, 0, 1.45, .55, mB); leg(.35, 0, 1.45, .55, mB);
+    } else if (plan === 'bug') {    // 甲蟲、蜘蛛、蠍子、螳螂、角甲蟲
+      var spider = kind === 'spider', scor = kind === 'scorpion', mant = kind === 'mantis';
+      var bh = spider ? .9 : .7;
+      body.add(q(mA, spider ? 1.1 : 1.2, .7, spider ? 1.2 : 1.6, 0, bh, -.2)); body.add(q(mC, spider ? .9 : 1.0, .12, spider ? 1.0 : 1.3, 0, bh + .4, -.2));
+      if (kind === 'beetle' || kind === 'hornbug') body.add(q(mB, .06, .14, 1.5, 0, bh + .48, -.2));
+      head.position.set(0, bh + .05, .8); head.add(q(mB, .7, .5, .55, 0, 0, 0)); eyes(.12, .28, .18, spider ? [-1.6, -.6, .6, 1.6] : null);
+      if (kind === 'hornbug') { var hn = B.cone(.12, .8, mC, 0, .35, .35, 6); hn.rotation.x = .9; head.add(hn); }
+      if (scor || mant) [-1, 1].forEach(function (s) { var cl = new T.Group(); cl.position.set(s * .45, 0, .3); cl.add(q(mB, .2, .2, .7, 0, 0, .35)); cl.add(q(mA, .35, .3, .4, 0, mant ? .3 : 0, .8)); if (mant) cl.rotation.x = -.8; head.add(cl); });
+      if (scor) { var tl = new T.Group(); tl.position.set(0, bh + .2, -1.0); for (var ts = 0; ts < 5; ts++) tl.add(q(ts % 2 ? mA : mB, .3, .3, .35, 0, ts * .32, -ts * .12)); tl.add(B.cone(.1, .35, mE, 0, 1.75, -.35, 5)); body.add(tl); }
+      var n = spider ? 4 : 3;
+      for (var li = 0; li < n; li++) [-1, 1].forEach(function (s) { var z = .45 - li * (spider ? .4 : .5); var lg = leg(s * .6, z, bh, .12, mB, s * (spider ? 1.0 : .7)); lg.add(q(mB, .1, .6, .1, s * .25, -bh - .1, 0)); });
+    } else if (plan === 'worm') {   // 蜈蚣
+      for (var sg = 0; sg < 8; sg++) { body.add(q(sg % 2 ? mA : mB, .7, .45, .5, Math.sin(sg * .8) * .25, .35, 1.4 - sg * .45)); [-1, 1].forEach(function (s) { body.add(q(mC, .5, .08, .08, s * .45 + Math.sin(sg * .8) * .25, .2, 1.4 - sg * .45)); }); }
+      head.position.set(Math.sin(-.8) * .25, .45, 1.9); head.add(q(mB, .6, .45, .5, 0, 0, 0)); eyes(.1, .26, .16);
+      [-1, 1].forEach(function (s) { var mn = B.cone(.06, .35, mC, s * .2, -.1, .35, 5); mn.rotation.x = 1.4; head.add(mn); });
+      leg(-.2, .8, .3, .12, mB); leg(.2, .8, .3, .12, mB); leg(-.2, -.8, .3, .12, mB); leg(.2, -.8, .3, .12, mB);
+    } else if (plan === 'fly') {    // 蝙蝠、怨靈
+      var wraith = kind === 'wraith';
+      if (wraith) { body.add(B.cone(.8, 2.2, mat(cA, { transparent: true, opacity: .8 }), 0, 1.6, 0, 8)); body.children[body.children.length - 1].rotation.x = Math.PI; head.position.set(0, 2.9, 0); head.add(q(mat('#1a1418'), .7, .7, .6, 0, 0, 0)); head.add(q(mB, .85, .85, .5, 0, .1, -.12)); eyes(0, .31, .16); }
+      else { body.add(q(mA, .7, .8, .6, 0, 2.0, 0)); head.position.set(0, 2.6, .1); head.add(q(mA, .55, .5, .5, 0, 0, 0)); [-1, 1].forEach(function (s) { head.add(B.cone(.1, .35, mB, s * .18, .38, 0, 4)); }); eyes(.05, .26, .14); }
+      [-1, 1].forEach(function (s) { var wg = new T.Group(); wg.position.set(s * .35, wraith ? 2.2 : 2.1, 0); for (var f = 0; f < 3; f++) { var p = q(wraith ? mat(cB, { transparent: true, opacity: .6 }) : mB, .9, .06, .5, s * (.45 + f * .7), -f * .15, -f * .05); wg.add(p); } wg.rotation.z = s * .25; body.add(wg); legs.push(wg); });
+    } else if (plan === 'blob') {   // 史萊姆、水母、蘑菇、海膽、水晶、火靈
+      if (kind === 'slime' || kind === 'jelly') { var tr = mat(cA, { transparent: true, opacity: kind === 'jelly' ? .75 : .9, roughness: .15 }); body.add(B.sph(.9, tr, 0, .8, 0)); body.add(B.sph(.5, mC, 0, .7, 0)); if (kind === 'jelly') { body.children[0].position.y = 1.6; for (var tt = 0; tt < 6; tt++) { var aa = tt / 6 * 6.283; body.add(q(mB, .08, 1.0, .08, Math.cos(aa) * .5, .8, Math.sin(aa) * .5)); } } head.position.set(0, kind === 'jelly' ? 1.7 : 1.0, .7); eyes(0, 0, .25); }
+      else if (kind === 'mushroom') { body.add(B.cyl(.35, .45, 1.0, mat('#e8dcc4'), 0, .5, 0, 10)); var cap = new T.Mesh(new T.SphereGeometry(1.0, 16, 10, 0, 6.283, 0, Math.PI / 2), mA); cap.position.y = .95; body.add(cap); for (var sp2 = 0; sp2 < 5; sp2++) body.add(B.sph(.13, mat('#f0e8d8'), Math.cos(sp2 * 1.3) * .6, 1.5 + (sp2 % 2) * .15, Math.sin(sp2 * 1.3) * .6)); head.position.set(0, .7, .4); eyes(0, 0, .14); }
+      else if (kind === 'urchin') { body.add(B.sph(.8, mA, 0, .8, 0)); for (var u2 = 0; u2 < 14; u2++) { var th = u2 * 2.4, ph = Math.acos(1 - 2 * (u2 + .5) / 14), sx = Math.sin(ph) * Math.cos(th), sy = Math.cos(ph), sz = Math.sin(ph) * Math.sin(th); var sp3 = B.cone(.08, .6, mB, sx * 1.0, .8 + sy * 1.0, sz * 1.0, 5); sp3.lookAt(sx * 5, .8 + sy * 5, sz * 5); sp3.rotateX(Math.PI / 2); body.add(sp3); } head.position.set(0, .9, .72); eyes(0, 0, .2); }
+      else if (kind === 'crystal') { for (var c2 = 0; c2 < 5; c2++) { var cr = new T.Mesh(new T.OctahedronGeometry(.45 + (c2 === 0 ? .3 : 0)), mat(c2 % 2 ? cC : cA, { roughness: .1, metalness: .2, emissive: new T.Color(cA), emissiveIntensity: .25 })); cr.scale.y = 1.8; cr.position.set(c2 ? Math.cos(c2 * 1.6) * .55 : 0, c2 ? .7 : 1.2, c2 ? Math.sin(c2 * 1.6) * .55 : 0); body.add(cr); } head.position.set(0, 1.3, .55); eyes(0, 0, .16); }
+      else { for (var fl = 0; fl < 4; fl++) body.add(B.cone(.7 - fl * .14, 1.0, mat(fl % 2 ? cC : cA, { emissive: new T.Color(fl % 2 ? cC : cA), emissiveIntensity: .6 }), Math.sin(fl * 2) * .15, .5 + fl * .45, 0, 8)); head.position.set(0, 1.1, .45); eyes(0, 0, .16); }
+    } else {                         // 四足：長毛象、蟾蜍、迅猛龍、九頭蛇
+      if (kind === 'toad') { body.add(q(mA, 1.4, .9, 1.4, 0, .6, 0)); body.add(q(mC, 1.1, .3, 1.0, 0, .3, .15)); head.position.set(0, .9, .7); head.add(q(mA, 1.1, .5, .6, 0, 0, 0)); [-1, 1].forEach(function (s) { head.add(B.sph(.16, mA, s * .38, .32, 0)); head.add(q(mE, .12, .12, .05, s * .38, .34, .14)); }); leg(-.6, .5, .35, .3, mB, -.4); leg(.6, .5, .35, .3, mB, .4); leg(-.6, -.5, .45, .4, mB, -.6); leg(.6, -.5, .45, .4, mB, .6); }
+      else if (kind === 'raptor') { body.add(q(mA, .8, .8, 1.6, 0, 1.5, 0)); body.add(q(mC, .6, .4, 1.2, 0, 1.2, .1)); var tl2 = q(mA, .3, .3, 1.6, 0, 1.55, -1.4); tl2.rotation.x = .2; body.add(tl2); head.position.set(0, 2.2, 1.0); head.add(q(mA, .55, .5, 1.0, 0, 0, .2)); head.add(q(mat('#e8e0d0'), .45, .06, .6, 0, -.2, .35)); eyes(.12, .2, .22); leg(-.3, 0, 1.1, .3, mB); leg(.3, 0, 1.1, .3, mB); }
+      else if (kind === 'hydra') { body.add(q(mA, 1.6, 1.2, 2.0, 0, 1.2, 0)); body.add(q(mC, 1.2, .3, 1.6, 0, .7, .1)); for (var hd = -1; hd <= 1; hd++) { var nk = new T.Group(); nk.position.set(hd * .5, 1.7, .8); nk.rotation.z = -hd * .35; nk.rotation.x = -.3; for (var ns = 0; ns < 4; ns++) nk.add(q(ns % 2 ? mA : mB, .35, .4, .35, 0, ns * .38, 0)); nk.add(q(mA, .5, .4, .7, 0, 1.6, .2)); nk.add(q(mE, .1, .1, .05, .16, 1.68, .48)); nk.add(q(mE, .1, .1, .05, -.16, 1.68, .48)); body.add(nk); } head.position.set(0, 1.4, 1.0); leg(-.6, .7, .7, .4, mB); leg(.6, .7, .7, .4, mB); leg(-.6, -.7, .7, .4, mB); leg(.6, -.7, .7, .4, mB); }
+      else { body.add(q(mA, 1.8, 1.6, 2.6, 0, 2.0, 0)); for (var fr = 0; fr < 4; fr++) body.add(q(mB, 1.85, .25, .4, 0, 1.3, -1.0 + fr * .6)); head.position.set(0, 2.4, 1.45); head.add(q(mA, 1.1, 1.0, .8, 0, 0, 0)); eyes(.15, .42, .32); var trk = new T.Group(); trk.position.set(0, -.3, .45); for (var tk2 = 0; tk2 < 4; tk2++) trk.add(q(mB, .3 - tk2 * .03, .4, .3, 0, -tk2 * .35, tk2 * .05)); head.add(trk); [-1, 1].forEach(function (s) { var tu = B.cone(.08, 1.0, mat('#e8e0c8'), s * .4, -.4, .6, 6); tu.rotation.x = 1.9; head.add(tu); }); leg(-.55, .8, 1.2, .5, mB); leg(.55, .8, 1.2, .5, mB); leg(-.55, -.8, 1.2, .5, mB); leg(.55, -.8, 1.2, .5, mB); }
+    }
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+    g.userData = { body: body, legs: legs, head: head, arms: [], wings: [], animal: sprite, t: Math.random() * 10 };
+    return g;
+  };
   L3.animateAnimal = function (fig, t, walk) {
     var u = fig.userData;
     u.legs.forEach(function (lg, i) { lg.rotation.x = Math.sin(t * 9 + (i % 2 ? 0 : Math.PI) + (i > 1 ? Math.PI : 0)) * .5 * walk; });
     u.body.position.y = Math.abs(Math.sin(t * 9)) * .05 * walk + Math.sin(t * 2.2) * .015;
     if (u.head) u.head.rotation.y = Math.sin(t * .9) * .15 * (1 - walk);
+  };
+  // ─── 地圖物件（寶箱、神殿、傳送點、出口、古井…），世界和圖鑑共用 ───
+  L3.objModel = function (o) {
+    var b = B.Builder();
+    if (o.kind === 'tunnel') { for (var wi = 0; wi < 8; wi++) { var wa = wi / 8 * 6.283; b.add('box', '#7e7a70', Math.cos(wa) * .42, 0, Math.sin(wa) * .42, .26, .4, .26, wa); } b.add('cyl', '#101418', 0, .05, 0, .6, .36, .6); b.add('box', '#4a3422', -.5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', .5, .4, 0, .08, 1.0, .08); b.add('box', '#4a3422', 0, 1.35, 0, 1.1, .08, .1); b.add('prism', '#5a3a2a', 0, 1.45, 0, 1.3, .35, .8); }
+    else if (o.kind === 'road') { b.add('box', '#4a3020', 0, 0, 0, .12, 1.1, .12); b.add('box', '#8a6a40', 0, .75, .02, .9, .3, .06); }
+    else if (o.kind === 'chest') { var cc = o.rare ? '#8a3a2a' : '#7a5030'; b.add('box', cc, 0, 0, 0, .7, .4, .45); if (!o.open) b.add('box', O.shade(cc, .1), 0, .4, 0, .72, .18, .47); else { b.tilt(-1.1, 0, function () { b.add('box', O.shade(cc, .1), 0, .4, -.22, .72, .1, .47); }); } b.add('box', '#b8963a', 0, .3, .23, .1, .14, .03); }
+    else if (o.kind === 'shrine') { var sc = o.used ? '#606068' : (S.SHRINES[o.shrine] || {}).color || '#7a9ab0'; b.add('box', '#8a8a84', 0, 0, 0, .8, .25, .8); b.add('box', '#9a9a94', 0, .25, 0, .4, .9, .4); b.add('sph', sc, 0, 1.25, 0, .4, .4, .4, 0, o.used ? null : { glow: .8 }); }
+    else if (o.kind === 'fire') { for (var i = 0; i < 7; i++) { var a = i / 7 * 6.283; b.add('box', '#7e7a70', Math.cos(a) * .35, 0, Math.sin(a) * .35, .2, .14, .2, a); } b.add('cone', '#d8702a', 0, .05, 0, .35, .6, .35, 0, { glow: 1.4 }); }
+    else if (o.kind === 'waypoint' || o.kind === 'portal') { b.add('cyl', '#6a6a74', 0, 0, 0, 1.2, .2, 1.2); b.add('cyl', o.town ? '#4a6a9a' : '#5a4a8a', 0, .2, 0, .9, .05, .9, 0, { glow: .8 }); }
+    else if (o.kind === 'exit' || o.kind === 'up' || o.kind === 'sidedoor') { b.add('box', '#4a4038', 0, 0, 0, 1.4, 1.3, .4); b.add('box', '#0a0806', 0, 0, .05, .8, 1.0, .35); }
+    else if (o.kind === 'npc' && o.chest) { b.add('box', o.shared ? '#4a5a8a' : '#8a6a30', 0, 0, 0, .7, .5, .5); b.add('box', '#5a5a60', 0, .5, 0, .74, .12, .54); }
+    else return null;
+    var g = b.build(); g.traverse(function (m) { if (m.isInstancedMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    return g;
   };
   // ─── 城防：城門、箭樓、投石車 ───
   L3.fort = function (kind, opt) {

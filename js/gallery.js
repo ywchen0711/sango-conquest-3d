@@ -23,6 +23,8 @@
   function make3d(a) {
     var B3 = window.Oath && window.Oath.B3, L3 = S.L3; if (!B3 || !L3 || !B3.canSnap || !B3.canSnap()) return null;
     try {
+      if (!a.hero && L3.ANIMALS && L3.ANIMALS[a.sprite] && B3.snapModel) return B3.snapModel(a.sprite + JSON.stringify(a.pal || {}), function () { return L3.animal(a.sprite, a.pal); }, { w: a.c.width * 2, h: a.c.height * 2 });
+      if (a.sprite === 'fgate' || a.sprite === 'ftower' || a.sprite === 'fcata') return B3.snapModel(a.sprite, function () { return L3.fort(a.sprite === 'fgate' ? 'gate' : a.sprite === 'ftower' ? 'tower' : 'cata', {}); }, { w: a.c.width * 2, h: a.c.height * 2 });
       var look = a.hero ? L3.dollLook(a.hero) : (L3.ANIMALS && L3.ANIMALS[a.sprite]) ? null : L3.look(a.sprite, a.pal || {}, a.sprite + JSON.stringify(a.pal || {}), { side: 0 });
       return look ? B3.snap(look, { w: a.c.width * 2, h: a.c.height * 2, mode: 'body', angle: .55 }) : null;
     } catch (e) { return null; }
@@ -163,14 +165,14 @@
           gl.appendChild(card(c, '<div class="tt">' + S.itemTooltip(it) + '</div>'));
         });
       }
-      function icon(it) { var c = cv(56, 56), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 4, 4, 48, 48); return c; }
+      function icon(it) { var c = cv(56, 56), g = c.getContext('2d'); if (!it) return c; g.imageSmoothingEnabled = false; g.drawImage(((S.itemIconCanvas3 && S.itemIconCanvas3(it)) || S.itemIconCanvas(it)), 4, 4, 48, 48); return c; }
       if (S.FIXED_UNIQUES) {
         var gf = section('傳世名器 (' + S.FIXED_UNIQUES.length + ' 件)', '手工設計的傳奇，數值隨物品等級成長；掉落機率很低 (約 0.12%，傳奇的一半是名器)', 'wide');
-        S.FIXED_UNIQUES.forEach(function (U) { var it = S.makeFixedUnique(Math.max(30, U.min), { id: U.id }); gf.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+        S.FIXED_UNIQUES.forEach(function (U) { var it = S.makeFixedUnique(Math.max(30, U.min), { id: U.id }); if (!it) return; gf.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
       }
       if (S.SETS) S.SET_KEYS.forEach(function (id) {
         var D = S.SETS[id], gs = section('套裝：' + D.name, D.pieces.length + ' 件。最低物品等級 ' + D.min + '，掉落機率約 0.15%', 'wide');
-        D.pieces.forEach(function (p, i) { var it = S.makeSetItem(30, { set: id, piece: i }); gs.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
+        D.pieces.forEach(function (p, i) { var it = S.makeSetItem(30, { set: id, piece: i }); if (!it) return; gs.appendChild(card(icon(it), '<div class="tt">' + S.itemTooltip(it) + '</div>')); });
       });
     }],
     runes: ['符文', function () {
@@ -285,7 +287,9 @@
     return d;
   }
   function objCanvas(o) {
-    var c = cv(80, 80), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    var c = cv(80, 80), g = c.getContext('2d'), B3 = window.Oath && window.Oath.B3;
+    if (S.L3 && S.L3.objModel && B3 && B3.snapModel && B3.canSnap && B3.canSnap()) { var sn = B3.snapModel('obj' + JSON.stringify(o), function () { return S.L3.objModel(o) || new THREE.Group(); }, { w: 160, h: 160, angle: .5 }); if (sn) { g.drawImage(sn, 0, 0, 80, 80); return c; } }
+    g.imageSmoothingEnabled = false;
     S.drawObj(g, o, 40, 52, 48, 3, null);
     return c;
   }
@@ -297,6 +301,7 @@
     TABS[tab][1]();
     history.replaceState(null, '', '#' + tab);
   }
+  delete TABS.regions;   // 積木版：魔域的地區不在這個遊戲裡（城池都是 3D 地圖）
   Object.keys(TABS).forEach(function (k) {
     var b = document.createElement('button'); b.dataset.tab = k; b.textContent = TABS[k][0];
     b.onclick = function () { show(k); }; $('tabs').appendChild(b);
