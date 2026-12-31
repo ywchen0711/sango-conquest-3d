@@ -241,7 +241,8 @@
     if (war) { war.ents.forEach(function (e) { if (!e.dead) { e.dead = true; e.gone = 1; e.deathT = 0.01; } }); war = null; }
     endDefense();
     var r = go0.apply(this, arguments);
-    try { if (WF.on && G.L && enemyCity(G.L)) startArmy(G.L, from); } catch (err) { console.error(err); }
+    // 攻城只由主角與上場武將去打：不再有隨行大軍與「大軍壓境」橫幅（WF.armyOn = true 可以打開）
+    try { if (WF.on && WF.armyOn && G.L && enemyCity(G.L)) startArmy(G.L, from); } catch (err) { console.error(err); }
     return r;
   };
   var upd0 = G.update;
