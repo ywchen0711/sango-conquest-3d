@@ -185,7 +185,7 @@
     var d = e.dmg, k = e.ftype, x = tgt.x, y = tgt.y;
     e.atkAnim = 0.3; e.atkKind = 'ranged';
     if (k === 'arrow' || k === 'poison' || k === 'bolt') {
-      S.fx({ kind: 'line', x: e.x, y: e.y - 1.2, x2: x, y2: y, color: k === 'poison' ? '#6a8a3a' : k === 'bolt' ? '#8a8a90' : '#a08a64', dur: 0.18 });
+      S.fx({ kind: 'line', arrow: 1, h0: 2.2, x: e.x, y: e.y, x2: x, y2: y, color: k === 'poison' ? '#6a8a3a' : k === 'bolt' ? '#8a8a90' : '#a08a64', dur: Math.max(0.15, Math.hypot(x - e.x, y - e.y) / 24) });
       var pk = k === 'poison' ? { phys: d * 0.35, poison: d * 0.5 } : k === 'bolt' ? { phys: d * 1.1 } : { phys: d * 0.5 };
       if (k === 'bolt') {      // 床弩：貫穿一直線
         victims(L, e).forEach(function (o) {

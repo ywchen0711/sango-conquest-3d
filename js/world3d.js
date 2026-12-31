@@ -389,8 +389,15 @@
       var m = fxM[fi++];
       if (!m) { m = { ring: new T.Mesh(new T.RingGeometry(.86, 1, 40), new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false })), disc: new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })), line: new T.Mesh(new T.BoxGeometry(1, .08, .08), new T.MeshBasicMaterial({ transparent: true })) };
         m.ring.rotation.x = m.disc.rotation.x = -Math.PI / 2; scene.add(m.ring); scene.add(m.disc); scene.add(m.line); fxM[fi - 1] = m; }
+      if (!m.arw) { m.arw = new T.Group(); m.arw.add(B.box(.045, .045, .75, B.mat('#8a6a44'), 0, 0, 0)); var hd = B.box(.1, .1, .14, B.mat('#9a9aa0'), 0, 0, 0); hd.position.z = .4; m.arw.add(hd); var fl = B.box(.14, .02, .12, B.mat('#d8d0c0'), 0, 0, 0); fl.position.z = -.33; m.arw.add(fl); m.arw.visible = false; scene.add(m.arw); }
       var kk = fx.t / fx.dur;
-      m.ring.visible = m.disc.visible = m.line.visible = false;
+      m.ring.visible = m.disc.visible = m.line.visible = m.arw.visible = false;
+      if (fx.arrow) {                                              // 箭：一支箭沿拋物線飛過去，不畫線
+        var ya = zTop(L, fx.x, fx.y) + (fx.h0 || .9), yb = zTop(L, fx.x2, fx.y2) + .5, dxa = fx.x2 - fx.x, dza = fx.y2 - fx.y, la = Math.hypot(dxa, dza), ka = Math.min(1, kk), arc = Math.min(2.5, la * .12);
+        var px = fx.x + dxa * ka, pz = fx.y + dza * ka, py = ya + (yb - ya) * ka + arc * 4 * ka * (1 - ka), slope = (yb - ya) + arc * 4 * (1 - 2 * ka);
+        m.arw.visible = ka < 1; m.arw.position.set(px, py, pz); m.arw.rotation.set(0, 0, 0); m.arw.rotation.order = 'YXZ'; m.arw.rotation.y = Math.atan2(dxa, dza); m.arw.rotation.x = -Math.atan2(slope, la || 1);
+        return;
+      }
       if (fx.kind === 'ring') {
         var rr = Math.max(.05, fx.r * (fx.fill ? 1 : .4 + .6 * kk)), z0 = zTop(L, fx.x, fx.y) + .06;
         m.ring.visible = true; m.ring.position.set(fx.x, z0, fx.y); m.ring.scale.setScalar(rr); m.ring.material.color.set(fx.color); m.ring.material.opacity = (fx.faint ? .35 : .8) * (1 - kk);
@@ -402,7 +409,7 @@
         m.line.lookAt(bx, y2, bz); m.line.rotateY(Math.PI / 2); m.line.material.color.set(fx.color); m.line.material.opacity = 1 - kk;
       }
     });
-    for (var j2 = fi; j2 < fxM.length; j2++) { fxM[j2].ring.visible = fxM[j2].disc.visible = fxM[j2].line.visible = false; }
+    for (var j2 = fi; j2 < fxM.length; j2++) { fxM[j2].ring.visible = fxM[j2].disc.visible = fxM[j2].line.visible = false; if (fxM[j2].arw) fxM[j2].arw.visible = false; }
     // 範圍法術：地上的圓
     var ai = 0;
     L.areas.forEach(function (a) {

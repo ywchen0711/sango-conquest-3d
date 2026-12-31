@@ -221,7 +221,8 @@
     var s = src[Math.floor(Math.random() * src.length)], d = dst[Math.floor(Math.random() * dst.length)];
     for (var i = 0; i < 6; i++) {
       var ox = rnd(-1.6, 1.6), oy = rnd(-1.6, 1.6);
-      S.fx({ kind: 'line', x: s.x + ox, y: s.y + oy, x2: d.x + ox * 1.5 + rnd(-1, 1), y2: d.y + oy * 1.5 + rnd(-1, 1), color: '#d8c8a0', dur: 0.35 + i * 0.04 });
+      var tx = d.x + ox * 1.5 + rnd(-1, 1), ty = d.y + oy * 1.5 + rnd(-1, 1), dl = Math.hypot(tx - s.x - ox, ty - s.y - oy);
+      S.fx({ kind: 'line', arrow: 1, x: s.x + ox, y: s.y + oy, x2: tx, y2: ty, color: '#d8c8a0', dur: Math.max(0.3, dl / 20) + i * 0.05 });
     }
   }
   var drumT = 14;
