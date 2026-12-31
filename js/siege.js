@@ -10,7 +10,7 @@
   var G = S.G, C = S.Conq, Ro = S.Roster;
   var Sg = S.Siege = {};
   var cur = null, pending = null;
-  var OCC_MAX = 20, WAVES = [0, 25, 50];
+  var OCC_MAX = 20, WAVES = [0];          // 一波：敵軍全部一起殺到，不用等
   // 守城難度：每波人數、士兵與敵將強度、守將等級起點
   Sg.HARD = { base: 14, cap: 32, hp: 2.5, dmg: 2.4, genHp: 1.3, genDmg: 1.15, lv: -2 };
 
@@ -242,7 +242,7 @@
     cur.mode = m === 'sortie' ? 'sortie' : 'hold'; choiceUI(false);
     var L = cur.L;
     if (cur.mode === 'sortie') {
-      cur.waves = [0, 8, 16];
+      cur.waves = [0];
       var p = outside(L, cur.src);
       if (p) { G.me.x = p.x; G.me.y = p.y; G.me.path = null; G.pending = null; S.fx({ kind: 'ring', x: p.x, y: p.y, r: 2, color: '#e0c070', dur: 0.6 }); }
       G.msg('★ 出城迎戰！在城外迎擊 ' + C.facName(cur.fac) + '。斬殺敵軍主將，敵軍就會全軍潰逃！（城門旁的戰鼓可以回城）', '#ffd070');
@@ -383,7 +383,8 @@
   function spawnWave() {
     var L = cur.L, h = G.hero, last = cur.wave === cur.waves.length - 1;
     var pw = S.Elites && S.Elites.power ? S.Elites.power() : 0;   // 國力越大，來犯的敵軍越多
-    var n = Math.min(Sg.HARD.cap + Math.floor(pw / 3), Sg.HARD.base + Math.floor(L.mlvl / 8) + cur.wave * 3 + Math.floor(pw / 3)) + (cur.mode === 'sortie' ? 2 : 0);
+    var n = 0;                                                    // 以前三波的兵力一次全來
+    for (var w = 0; w < 3; w++) n += Math.min(Sg.HARD.cap + Math.floor(pw / 3), Sg.HARD.base + Math.floor(L.mlvl / 8) + w * 3 + Math.floor(pw / 3)) + (cur.mode === 'sortie' ? 2 : 0);
     var gates = Object.keys(L.gates), kinds = ['spear', 'halb', 'shield', 'bow', 'xbow', 'cav', 'spear', 'bow'];
     for (var i = 0; i < n; i++) {
       var gk = i < n * 0.6 || gates.length < 2 ? cur.src : gates[Math.floor(Math.random() * gates.length)], g = (L.gateNear && L.gateNear[gk]) || L.gates[gk];
@@ -395,13 +396,13 @@
     }
     // 敵將：第二波先鋒，最後一波主將（主城附近或亂世後期，主公也會親征）
     var names = attackers(3).filter(function (x) { return !cur.used[x]; });
-    if (cur.wave === 1 && names[1]) spawnGeneral('vanguard', names[1]);
+    if ((cur.wave === 1 || cur.waves.length === 1) && names[1]) spawnGeneral('vanguard', names[1]);
     if (last) {
       spawnGeneral('main', names[0] || '敵將');
       var F = C.FACTIONS[cur.fac];
       if (F && !(S.Off && S.Off.has(F.lord)) && (C.ADJ[cur.city].indexOf(F.cap) >= 0 || L.mlvl >= 45 || Math.random() < 0.2)) spawnGeneral('lord', F.lord);
     }
-    G.msg('第 ' + (cur.wave + 1) + ' 波敵軍來襲（' + n + ' 人）', '#ffb070');
+    G.msg(cur.waves.length === 1 ? '敵軍全軍壓境！（' + n + ' 人）' : '第 ' + (cur.wave + 1) + ' 波敵軍來襲（' + n + ' 人）', '#ffb070');
     cur.wave++;
   }
   function nearGate(L, x, y) {

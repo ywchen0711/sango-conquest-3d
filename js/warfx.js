@@ -274,7 +274,7 @@
     if (ram.length) tx.push('敵軍正在撞' + ram.map(function (g) { return SIDE[g.side] + '門'; }).join('、') + '！點門邊的熱油鍋潑油');
     else if (A.length && !inn.length) tx.push('敵軍正向城門推進，城樓箭雨迎擊中');
     if (cur.wave < cur.waves.length) tx.push('第 ' + (cur.wave + 1) + ' 波 ' + Math.max(0, Math.ceil(cur.waves[cur.wave] - cur.t)) + ' 秒後到');
-    else if (A.length) tx.push('最後一波！擊退就守住了');
+    else if (A.length) tx.push('擊退全部 ' + A.length + ' 名敵軍就守住了！');
     return tx.join('　');
   };
   WF._war = function () { return war; };
