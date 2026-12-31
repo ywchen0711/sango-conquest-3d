@@ -1,0 +1,36 @@
+// 山寨與山洞：隨機據點、高等級菁英、寶箱要剿平才打得開、洞口進出、剿平賞賜、城門的路沒被擋住。node tools/lairtest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(800);
+await ev(() => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.lvl = 30; S.startGame(11, h); S.G.onHeroDeath = () => {}; });
+await wait(1500);
+// 在許昌派一名武將駐守，然後去別的城、再回來
+const r = await ev(async () => { const S = Sango, G = S.G, C = S.Conq, O = S.Off, o = O.ensure(G.hero), city = G.L.city;
+  const n = o.have.find(x => x !== o.strat && o.field.indexOf(x) < 0) || o.field[o.field.length - 1]; o.post = o.post || {}; o.post[n] = city; o.field = o.field.filter(x => x !== n);
+  S.Garrison.guards(G.L); await new Promise(r => setTimeout(r, 400));
+  const here0 = G.L.ents.filter(e => e.post && !e.dead && e.general === n).length;
+  const other = C.mine(G.hero).find(k => k !== city); C.go(other); await new Promise(r => setTimeout(r, 1200));
+  const follow = G.L.ents.filter(e => !e.dead && (e.post || /駐守/.test(e.tag || ''))).map(e => e.tag);
+  C.go(city); await new Promise(r => setTimeout(r, 1200));
+  const back = G.L.ents.filter(e => e.post && !e.dead && e.general === n).length;
+  const field = G.L.ents.filter(e => e.general && !e.post && !e.dead).length;
+  return { n, here0, other, follow, back, field, want: o.field.length }; });
+ok(r.here0 === 1, 'posted general stands guard in its city ' + JSON.stringify(r));
+ok(r.follow.length === 0, 'posted general does not follow the hero to another city ' + JSON.stringify(r));
+ok(r.back === 1, 'posted general is back at its post when returning (only one) ' + JSON.stringify(r));
+ok(r.field === r.want, 'fielded generals still follow the hero ' + JSON.stringify(r));
+ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
+await b.close();

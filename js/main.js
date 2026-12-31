@@ -253,7 +253,7 @@
 
   function enter(L, x, y) {
     var me = G.me, old = G.L;
-    var minions = old ? old.ents.filter(function (e) { return e.kind === 'minion' && !e.dead; }) : [];
+    var minions = old ? old.ents.filter(function (e) { return e.kind === 'minion' && !e.dead && !e.post && !e.militia && !e.army; }) : [];   // 駐守、守城兵留在原地，不跟著走
     if (old) old.ents = old.ents.filter(function (e) { return e !== me && e.kind !== 'minion' && e.kind !== 'trap'; });
     if (old) old.projs = [];
     G.L = L;
