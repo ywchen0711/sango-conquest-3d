@@ -42,9 +42,9 @@ await wait(1500); await shot('ram');
 const rm = await ev(() => { const L = Sango.G.L; const g = L.fortGates.map(g => g.ent ? g.ent.hp / g.ent.maxHp : 0); return { gateMin: Math.min(...g), left: L.ents.filter(e => e.siege && !e.dead).length, k0: window._k0, broken: L.fortGates.some(g => g.broken) }; });
 ok(rm.gateMin < 1 || rm.broken, 'attackers ram the gate ' + JSON.stringify(rm));
 const hp0 = await ev(() => Sango.G.L.ents.filter(e => e.siege && !e.dead).reduce((a, e) => a + e.hp, 0));
-await wait(5000);
+await wait(8000);
 const hp1 = await ev(() => Sango.G.L.ents.filter(e => e.siege).reduce((a, e) => a + Math.max(0, e.dead ? 0 : e.hp), 0));
-ok(hp1 < hp0 * 0.95, 'our towers shoot the attackers ' + Math.round(hp0) + ' -> ' + Math.round(hp1));
+ok(hp1 < hp0 * 0.97, 'our towers shoot the attackers ' + Math.round(hp0) + ' -> ' + Math.round(hp1));
 await shot('siege');
 // 一路殺光三波
 const gold0 = await ev(() => Sango.G.hero.gold);

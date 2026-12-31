@@ -11,7 +11,24 @@
   if (!C || !O || !Ro) return;
   var E = S.Elites = {};
   // 難度（測試與調整用）
-  E.HARD = { hp: 1.5, dmg: 1.25, genHp: 3.2, genDmg: 1.3 };
+  E.HARD = { hp: 3, dmg: 2.5, genHp: 3.2, genDmg: 1.3 };   // 小兵血量、攻擊是原本的兩倍
+  E.mirrorOn = true;                                        // 敵將數值 = 我方同名武將的數值
+  // 敵將：照我方武將的公式算（跟主角等級、武將的武力統率連動），血量、攻擊、防禦都一樣
+  E.mirror = function (e) {
+    var O = S.Off, G = S.G; if (!O || !O.spawnGen || !e.tag || e._mir) return;
+    e._mir = 1; e._pw = 1; e._hard = 1;
+    var L = G.L, fx0 = S.fx; S.fx = function () {};
+    try {
+      var t = O.spawnGen(e.tag);
+      var k = L.ents.indexOf(t); if (k >= 0) L.ents.splice(k, 1);
+      var r = e.maxHp ? e.hp / e.maxHp : 1;
+      e.maxHp = t.maxHp; e.hp = Math.max(1, e.maxHp * r); e.dmg = t.dmg; e.def = Math.max(e.def || 0, t.def);
+      if (t.res) { e.res = e.res || {}; for (var q in t.res) e.res[q] = Math.max(e.res[q] || 0, t.res[q]); }
+    } catch (err) { console.error(err); }
+    S.fx = fx0;
+  };
+  function isFoeGen(e) { return !e.dead && e.kind === 'mon' && e.side !== 0 && (e.cityBoss || e.deputy || e.siegeGen || e.roamGen); }
+  E.mirrorAll = function (L) { if (!E.mirrorOn || !L) return; L.ents.forEach(function (e) { if (!e._mir && isFoeGen(e)) E.mirror(e); }); };
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
   var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
   function hero() { var c = S.Siege && S.Siege.ctl && S.Siege.ctl(); return c ? c.real : G.hero; }
@@ -148,7 +165,7 @@
   C.go = function () {
     var r = go0.apply(this, arguments);
     if (G.L && G.L.city) {
-      try { E.populate(G.L); harden(G.L); if (E.on) empower(G.L); } catch (err) { console.error(err); }   // 一進城就套用，不等下一次檢查
+      try { E.populate(G.L); E.mirrorAll(G.L); harden(G.L); if (E.on) empower(G.L); } catch (err) { console.error(err); }   // 一進城就套用，不等下一次檢查
       var m = E.powMul(); if (m.hp > 1 && G.hero && G.hero.conq && G.hero.conq.own[G.L.city] !== G.hero.conq.fac) G.msg('我軍勢大，敵軍嚴陣以待：生命 +' + Math.round((m.hp - 1) * 100) + '%、攻擊 +' + Math.round((m.dmg - 1) * 100) + '%', '#e0a080');
     }
     return r;
@@ -157,7 +174,7 @@
   G.update = function (dt) {
     upd0.apply(this, arguments);
     var L = G.L; if (!L || !L.city || !G.me) return;
-    t0 -= dt; if (t0 <= 0) { t0 = 0.25; harden(L); if (E.on) empower(L); rewards(L); }
+    t0 -= dt; if (t0 <= 0) { t0 = 0.25; E.mirrorAll(L); harden(L); if (E.on) empower(L); rewards(L); }
     patrol(L, dt);
   };
 })(window.Sango);

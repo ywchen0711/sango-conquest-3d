@@ -12,7 +12,7 @@
   var cur = null, pending = null;
   var OCC_MAX = 20, WAVES = [0, 25, 50];
   // 守城難度：每波人數、士兵與敵將強度、守將等級起點
-  Sg.HARD = { base: 8, cap: 20, hp: 1.25, dmg: 1.2, genHp: 1.3, genDmg: 1.15, lv: -2 };
+  Sg.HARD = { base: 8, cap: 20, hp: 2.5, dmg: 2.4, genHp: 1.3, genDmg: 1.15, lv: -2 };
 
   // ---- 城中設施 ----
   function spot(L, x, y, any) {
@@ -65,7 +65,8 @@
     var left = alive().length, waves = cur.waves.length - cur.wave;
     el.style.display = 'block';
     var gl = cur.gens.filter(function (g) { return !g.dead; }).map(function (g) { return g.tag + ' ' + Math.max(1, Math.round(g.hp / g.maxHp * 100)) + '%'; }).join('、');
-    el.innerHTML = (cur.mode === 'sortie' ? '出城迎戰・' : cur.mode ? '守城戰・' : '備戰中・') + C.cityName(cur.city) + '　來犯：' + C.facName(cur.fac) + '　敵軍 ' + left + ' 人' + (waves > 0 ? '（還有 ' + waves + ' 波）' : '') +
+    var du = cur.duel ? '<div class="sgduelbar">⚔ 單挑中：擊敗 ' + cur.duel.e.tag + '（' + Math.max(1, Math.round(cur.duel.e.hp / cur.duel.e.maxHp * 100)) + '%）　剩 ' + Math.max(0, Math.ceil(Sg.DUEL_T - cur.duel.t)) + ' 秒，兩軍停手觀戰</div>' : '';
+    el.innerHTML = du + (cur.mode === 'sortie' ? '出城迎戰・' : cur.mode ? '守城戰・' : '備戰中・') + C.cityName(cur.city) + '　來犯：' + C.facName(cur.fac) + '　敵軍 ' + left + ' 人' + (waves > 0 ? '（還有 ' + waves + ' 波）' : '') +
       (S.Fort ? '　城門 ' + gateTxt() : '') + (gl ? '<br>敵將：' + gl : '') + '<div class="occ"><i style="width:' + Math.min(100, cur.occ / OCC_MAX * 100) + '%"></i><span>城心被佔 ' + cur.occ.toFixed(0) + ' / ' + OCC_MAX + ' 秒</span></div>';
   }
   function gateTxt() {
@@ -334,17 +335,19 @@
     for (var k = 0; k < 8 && !p; k++) { var aa = a + k * 0.8, q2 = spot(L, me.x + Math.cos(aa) * 3, me.y + Math.sin(aa) * 3); if (q2 && S.walkLine && S.walkLine(L, me.x, me.y, q2.x, q2.y)) p = q2; }
     p = p || { x: me.x + 1, y: me.y };
     e.x = p.x; e.y = p.y; e.path = null; e.awake = true; e.sgHold = 0;
-    cur.duel = { e: e, t: 0 };
+    cur.duel = { e: e, t: 0 }; me.path = null; G.pending = { target: e, keep: true };
     S.fx({ kind: 'ring', x: (me.x + e.x) / 2, y: (me.y + e.y) / 2, r: 4, color: '#f0d070', dur: 0.8 });
     G.msg('★ ' + (ctl ? ctl.name : '我軍') + ' 接受單挑！兩軍停手觀戰', '#ffd070'); banner('單挑', (ctl ? ctl.name : G.hero.name) + ' 對 ' + e.tag);
   }
   Sg.duelAnswer = duelAnswer;
+  Sg.DUEL_T = 30;                                           // 單挑限時（秒）
   function duelTick(dt) {
     var D = cur.duel, L = cur.L, me = G.me, e = D.e; D.t += dt;
     alive().forEach(function (o) { if (o !== e) S.addBuff(o, { kind: 'stun', t: 0.3 }); });
     L.ents.forEach(function (o) { if (o.kind === 'minion' && !o.dead) S.addBuff(o, { kind: 'stun', t: 0.3 }); });
     e.awake = true;
-    var r = e.dead ? 'win' : me.hp < me.maxHp * 0.2 ? 'lose' : D.t > 60 ? 'draw' : null;
+    if (!G.pending && !(S.Auto && S.Auto.on)) G.pending = { target: e, keep: true };   // 主角自動上前打單挑的敵將
+    var r = e.dead ? 'win' : me.hp < me.maxHp * 0.2 ? 'lose' : D.t > Sg.DUEL_T ? 'draw' : null;
     if (!r) return;
     cur.duel = null;
     if (r === 'win') {
@@ -356,7 +359,7 @@
       alive().forEach(function (o) { o.dmg *= 1.15; });
       e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25);
       G.msg('單挑落敗！' + (ctl ? ctl.name : '主將') + ' 負傷退回城心，敵軍士氣大振', '#ff7050'); banner('單挑落敗', '敵軍士氣大振');
-    } else G.msg('雙方大戰六十回合，不分勝負，各自回陣', '#e0d0a0');
+    } else G.msg('雙方大戰三十回合，不分勝負，各自回陣', '#e0d0a0');
   }
   function genDown(e) {
     var L = cur.L, main = e.siegeGen === 'main' || e.siegeGen === 'lord';
