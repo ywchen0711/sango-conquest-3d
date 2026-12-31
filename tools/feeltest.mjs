@@ -20,6 +20,7 @@ await ev(() => { const S = Sango; const h = S.newHero('berserker', '測試'); h.
 await wait(1200);
 const go = async id => { await ev(id => { const S = Sango, C = S.Conq, q = C.ensure(S.G.hero); if (q.own[id] === q.fac) q.own[id] = 'neutral'; C.go(id, null, true); }, id); await wait(900); };
 await go('luoyang');
+await ev(() => { const me = Sango.G.me; me.maxHp = me.hp = 1e9; });   // 城池等級跟著主角走：沒裝備的測試主角會被秒殺
 // 三段連擊：第三下傷害較高、有重擊
 const cb = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me; L.ents.forEach(e => { if (e.kind === 'mon' && !e.cityBoss) e.dead = true; });
   const m = S.spawnMonster(L, 'brigand', me.x + 1, me.y, { mlvl: 1 }); m.maxHp = m.hp = 1e9; m.speed = 0; m.dmg = 0; m.def = 0; m.res = {};

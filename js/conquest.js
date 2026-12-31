@@ -147,7 +147,7 @@
   var dirTo = function (a, b) { var A = C.CITIES[a], B = C.CITIES[b]; return Math.atan2(B.y - A.y, B.x - A.x); };
   var make1 = function (id, diff, salt) {
     var h = G.hero, q = C.ensure(h), city = C.CITIES[id];
-    var L = R.make(city.tpl, diff, (id.length * 7919 + id.charCodeAt(0) * 104729 + diff * 31 + (salt || 0) * 15485863 + (Date.now() & 0xfff)) >>> 0);
+    var L = R.make(city.tpl, diff, (id.length * 7919 + id.charCodeAt(0) * 104729 + diff * 31 + (salt || 0) * 15485863 + (q.mapSeed || (Date.now() & 0xfff))) >>> 0);   // 存檔的地圖種子：同一座城每次都一樣
     var W = L.w, H = L.h, Z = L.z, MT = L.mat;
     var I = function (x, y) { return y * W + x; }, inb = function (x, y) { return x > 0 && y > 0 && x < W - 1 && y < H - 1; };
     L.objs = L.objs.filter(function (o) { return o.kind !== 'road' && o.kind !== 'waypoint'; });

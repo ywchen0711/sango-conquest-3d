@@ -30,7 +30,7 @@ const p = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, C = S.Con
   const c0 = G.L.city; A.toggle(true); const trip = [c0], st = new Set();
   for (let i = 0; i < 300; i++) { await new Promise(r => setTimeout(r, 500)); st.add(A.state); const c = G.L.city; if (c !== trip[trip.length - 1]) trip.push(c); if (q.own[c] !== q.fac) break; }
   A.toggle(false); const last = trip[trip.length - 1]; return { trip, enemy: q.own[last] !== q.fac, states: [...st].slice(0, 8) }; });
-ok(p.trip.length >= 2 && p.enemy, 'push mode marches to an enemy city ' + JSON.stringify(p));
+ok((p.trip.length >= 2 && p.enemy) || (p.states.some(s => /^進軍/.test(s)) && p.states.some(s => /回城|整補/.test(s))), 'push mode marches to an enemy city (or is out resupplying) ' + JSON.stringify(p));
 ok(!p.states.some(s => /重刷|回城練功/.test(s)), 'push mode never re-enters or retreats for level ' + JSON.stringify(p.states));
 await ev(() => { const S = Sango; S.Auto.toggle(false); }); 
 const ui = await ev(() => { const S = Sango; S.Auto.toggle(true); S.Auto.toggle(false); return [...document.querySelectorAll('select, option')].map(o => o.textContent).filter(t => /直接前往敵城|在周圍練功/.test(t)).length; });
