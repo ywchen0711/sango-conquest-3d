@@ -165,7 +165,7 @@
     if (o === q.fac) {
       var p = S.Garrison ? S.Garrison.posted(k) : [];
       s += '<p>我軍城池・守城戰力 ' + St.defPow(k) + (p.length ? '・駐守 ' + p.join('、') : '・沒有武將駐守') + '</p>';
-      s += btn('data-go="' + k + '"', '前往此城', G.L && G.L.city === k ? '已經在這裡' : '直接移動到這座城', G.L && G.L.city === k);
+      s += btn('data-go="' + k + '"', '傳送到此城', G.L && G.L.city === k ? '已經在這裡' : '我軍城池之間可以直接傳送', G.L && G.L.city === k);
       s += '<p class="hint">其他諸侯來攻時，電腦會比較雙方戰力決定勝敗。在武將面板把武將「駐守此城」可以提高守城戰力。</p>';
       return s;
     }

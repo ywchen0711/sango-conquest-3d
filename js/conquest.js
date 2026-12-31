@@ -212,7 +212,8 @@
     L.objs.push({ kind: 'mark', name: city.name + '城', x: cx + 0.5, y: cy - 6.5 });
     // 可走範圍重算，封住走不到的格子
     var d = L.dist(cx, cy + 2);
-    for (var k = 0; k < W * H; k++) if (L.tiles[k] === 0 && d[k] < 0) L.tiles[k] = 2;
+    L.sealed = L.sealed || new Uint8Array(W * H);
+    for (var k = 0; k < W * H; k++) if (L.tiles[k] === 0 && d[k] < 0) { L.tiles[k] = 2; L.sealed[k] = 1; }
     L.reach = d;
     // 怪物等級、城中守軍、太守
     var lv = C.lvl(h, id), owner = q.own[id], mineCity = owner === q.fac;
@@ -411,7 +412,7 @@
       return '<span class="cf' + (f === q.fac ? ' me' : '') + '"><i style="background:' + C.facOf(f).color + '"></i>' + C.facName(f) + ' ' + n + '</span>';
     }).join('');
     return '<div class="conqbox"><h3>天下爭霸・第 ' + q.month + ' 月' + (C.powerLv(h) ? '<small class="cpow">國力加成：敵城 +' + C.powerLv(h) + ' 級' + (C.mine(h).length * 2 > Object.keys(C.CITIES).length ? '・諸侯結盟針對我軍' : '') + '</small>' : '') + '<button class="x" data-cx="1">✕</button></h3>' + svg +
-      '<div class="cfacs">' + facs + '</div><p class="hint">點我軍的城（亮框）可以直接前往；相鄰的敵城要從我軍城池的城門走過去攻打。打倒城中的守將就能攻下。' + (G.L && !G.L.town ? '' : '') + '</p></div>';
+      '<div class="cfacs">' + facs + '</div><p class="hint">點我軍的城（亮框）→「傳送到此城」，任一座我軍城池都能直接傳送；相鄰的敵城要從我軍城池的城門走過去攻打。打倒城中的守將就能攻下。' + (G.L && !G.L.town ? '' : '') + '</p></div>';
   };
   C.toggleMap = function (force) {
     var el = document.getElementById('conqmap');

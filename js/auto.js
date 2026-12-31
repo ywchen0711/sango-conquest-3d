@@ -40,6 +40,60 @@
     var far = L._sp0.filter(function (s) { return dist(me, s) > 18 && dist(me, s) < 60 && !L.solid(s.x + 0.5, s.y + 0.5); });
     for (var i = 0; i < 3 && far.length; i++) { var s0 = far.splice(Math.floor(Math.random() * far.length), 1)[0], c = {}; for (var kk in s0) c[kk] = s0[kk]; c.mlvl = L.mlvl; L.spawns.push(c); }
   }
+  // 太強的在野武將（高主角 8 級以上）沒被驚動就別去惹
+  function tooStrong(e, h) { return e.wild && !e.awake && e.wildLv > (h.lvl || 1) + 8; }
+  // ---- 在我方城池練功：開地圖 → 剿山寨／打在野武將 → 換到別座我方城池（進出會讓山寨、山洞重新長人） ----
+  // 不在原地繞：20 秒內沒走開 6 格、也沒得到經驗，就放棄目前的目標；在同一城連續卡住 3 次就換城
+  function watch(L, me, h, dt) {
+    var w = A.wd;
+    if (!w || w.L !== L) w = A.wd = { L: L, x: me.x, y: me.y, xp: h.xp, lv: h.lvl, t: 0, n: 0 };
+    w.t += dt;
+    if (Math.hypot(me.x - w.x, me.y - w.y) > 6 || h.xp !== w.xp || h.lvl !== w.lv) { w.x = me.x; w.y = me.y; w.xp = h.xp; w.lv = h.lvl; w.t = 0; return false; }
+    if (w.t < 20) return false;
+    w.t = 0; w.n++;
+    if (A.farmT) { var t = A.farmT; if (t.e) t.e.autoNoReach = A.clock + 60; if (t.fog != null) for (var dy = -6; dy <= 6; dy++) for (var dx = -6; dx <= 6; dx++) { var j = t.fog + dy * L.w + dx; if (j >= 0 && j < L.w * L.h) L.seen[j] = 1; } }
+    A.farmT = null; A.ft = null; me.path = null;
+    G.msg('自動練功：這裡卡住了，換個目標', '#c0b090');
+    return true;
+  }
+  function lairTarget(L, me, h, maxD) {
+    var best = null, bd = maxD;
+    L.ents.forEach(function (e) {
+      if (e.dead || e.kind !== 'mon' || e.side === 0 || !(e.lair || e.wild) || tooStrong(e, h) || e.autoNoReach > A.clock) return;
+      var d = dist(me, e); if (d < bd) { bd = d; best = e; }
+    });
+    return best;
+  }
+  function farmCity(cq, from) {                         // 下一座要去的我方城池（直接傳送）：還沒開完地圖的優先，其次最久沒去的
+    var C = S.Conq, order = Object.keys(cq.own).filter(function (k) { return cq.own[k] === cq.fac && k !== from; });
+    if (!order.length) return null;
+    var fd = cq.fogDone || {}, vis = cq.farmVisit || {};
+    order.sort(function (a, b) { return ((fd[a] ? 1 : 0) - (fd[b] ? 1 : 0)) || ((vis[a] || 0) - (vis[b] || 0)); });
+    return order[0];
+  }
+  function farm(L, me, h, cq, dt) {
+    cq.farmVisit = cq.farmVisit || {}; if (!A.farmIn || A.farmIn !== L) { A.farmIn = L; cq.farmVisit[L.city] = Date.now(); A.cityT = 0; A.postFog = 0; }
+    A.cityT = (A.cityT || 0) + dt;
+    var near = lairTarget(L, me, h, 25);
+    if (near) { A.state = '剿山寨／在野武將'; A.farmT = { e: near }; if (!go(near.x, near.y)) near.autoNoReach = A.clock + 30; return true; }
+    var ft = nextFrontier(L, me);
+    if (ft) { A.state = '開地圖（戰爭迷霧）'; A.farmT = { fog: Math.floor(ft.y) * L.w + Math.floor(ft.x) }; if (!go(ft.x, ft.y)) L.seen[A.farmT.fog] = 1; return true; }
+    (cq.fogDone = cq.fogDone || {})[L.city] = 1;
+    A.postFog = (A.postFog || 0) + dt;
+    var campsLeft = (L.lairs || []).some(function (a) { return !a.done; });
+    var leave = A.postFog > 150 || (A.wd && A.wd.n >= 3) || (!campsLeft && A.postFog > 20);
+    var far = leave ? null : lairTarget(L, me, h, 1e9);
+    if (far) { A.state = '剿山寨／在野武將'; A.farmT = { e: far }; if (!go(far.x, far.y)) far.autoNoReach = A.clock + 30; return true; }
+    // 這座城沒事做了：換到別座我方城池（回來時山寨、山洞會重新長人）
+    var nx = farmCity(cq, L.city);
+    if (nx && (leave || !far)) {
+      A.state = '換城練功：傳送到' + S.Conq.cityName(nx); A.farmT = null; A.floorT = 0; A.wd = null; A.postFog = 0; A.ft = null;
+      G.msg('自動練功：' + S.Conq.cityName(L.city) + ' 練得差不多了，傳送到 ' + S.Conq.cityName(nx), '#c8e0a0');
+      S.Conq.go(nx);
+      return true;
+    }
+    return false;                                        // 只有一座城：照舊在附近找怪、巡邏
+  }
   function patrolPt(L, me) {
     for (var t = 0; t < 12; t++) { var x = me.x + (Math.random() - 0.5) * 40, y = me.y + (Math.random() - 0.5) * 40; if (x > 1 && y > 1 && x < L.w - 1 && y < L.h - 1 && !L.solid(x, y) && (!L.reach || L.reach[Math.floor(y) * L.w + Math.floor(x)] >= 0)) return { x: x, y: y }; }
     return null;
@@ -377,8 +431,9 @@
     if (dodge(L, me, A.foe && !A.foe.dead ? A.foe : null, dt)) return;
 
     A.clock = (A.clock || 0) + dt;
+    if (c.mode === 'farm' && L.city && S.Conq && watch(L, me, h, dt)) { if (A.foe) A.foe.autoNoReach = A.clock + 30; A.foe = null; return; }   // 不在原地繞
     var foe = null, fd = 9;
-    L.ents.forEach(function (e) { if (e.dead || e.side === 0 || e.kind === 'trap' || e.autoNoReach > A.clock) return; var dd = dist(me, e); if (dd < fd) { fd = dd; foe = e; } });
+    L.ents.forEach(function (e) { if (e.dead || e.side === 0 || e.kind === 'trap' || e.autoNoReach > A.clock || tooStrong(e, h)) return; var dd = dist(me, e); if (dd < fd) { fd = dd; foe = e; } });
     if (foe && !L.los(me.x, me.y, foe.x, foe.y)) foe = null;
     if (foe && S.Terrain && S.Terrain.heroBlocked(me, foe)) { foe.autoNoReach = A.clock + 3; foe = null; }   // 直射打不上高台：先換別隻
     // 打不到又走不過去 (峭壁上下) 的怪：先忽略幾秒
@@ -457,6 +512,7 @@
           var nx = nextCity(cq, L.city), croad = nx && L.objs.filter(function (o) { return o.kind === 'road' && o.city && o.to === nx; })[0];
           if (croad) { A.state = (cq.own[nx] === cq.fac ? '行軍經過' : '進軍') + S.Conq.cityName(nx); go(croad.x, croad.y); if (dist(me, croad) < 1.5) { A.floorT = 0; S.Relief.travel(croad); } return; }
         }
+        if (c.mode === 'farm' && farm(L, me, h, cq, dt)) return;
         // 在附近練功：探索完就在本城四周找敵人打；敵人少了就從遠處補一批（不換地圖、不重置）
         if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
         refill(L, me);
@@ -542,7 +598,7 @@
     return '<h2>自動練功　<small>' + (A.on ? '<span class="on">進行中：' + A.state + '</span>' : '關閉') + '</small></h2>' +
       '<p class="hint">開啟後角色會自己打怪、用快捷列上的技能、開光環與召喚、撿寶、開寶箱、探索整層。會自己在城池間推進：等級夠就攻打相鄰的敵城，不夠就回自己的城練功。背包滿或藥水用完會回最近的我軍城池賣東西、補藥水，再回去。點地圖手動操作時會暫停 2 秒。</p>' +
       '<div class="auto-grid">' +
-      '<span>練功方式</span>' + sel('mode', [['push', '直接前往敵城攻打（攻下就往下一座）'], ['farm', '在周圍練功（不換地圖）']]) +
+      '<span>練功方式</span>' + sel('mode', [['push', '直接前往敵城攻打（攻下就往下一座）'], ['farm', '在我方城池練功（開地圖、剿山寨，輪流到各城）']]) +
       '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇/套裝']]) +
       '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
       '<span>特殊數值不賣</span>' + sel('keep', S.KEEP_LEVELS) +

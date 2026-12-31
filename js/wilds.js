@@ -41,6 +41,80 @@
   // 原本的 Lr.add 一次只放一座山寨；它記錄的半徑欄位名稱不一定叫 r，所以用 R0 當後備
   function lairR(a) { return a.r || a.R || (a.size && Lr.SIZES[a.size] ? Lr.SIZES[a.size].R : 8); }
 
+  // ================= 不留走不到的平地 =================
+  // 地形產生時被峭壁或水圍住的平地會被「封起來」（看起來是平地卻走不進去）。
+  // 這裡把每一塊接回去：往最近走得到的地方開一條山路（遇水搭橋），高度一路慢慢接上；
+  // 太遠接不回去的小塊就種成樹林，讓它看起來本來就進不去
+  W.CARVE_MAX = 40;
+  W.unseal = function (L) {
+    var Wd = L.w, H = L.h, N = Wd * H, sl = L.sealed; if (!sl || !L.center) return { pockets: 0 };
+    var M = S.Relief && S.Relief.M, Z = L.z, MT = L.mat;
+    var fg = []; (L.fortGates || []).forEach(function (g) { (g.tiles || []).forEach(function (ti) { fg.push([ti, L.tiles[ti]]); L.tiles[ti] = 0; }); });
+    var reach = L.dist(Math.floor(L.center.x), Math.floor(L.center.y) + 2);
+    var comp = new Int32Array(N).fill(-1), stats = { pockets: 0, carved: 0, forest: 0, tiles: 0 };
+    function edge(i) { var x = i % Wd, y = (i / Wd) | 0; return x < 1 || y < 1 || x >= Wd - 1 || y >= H - 1; }
+    function blockedHard(i) { return edge(i) || (M && (MT[i] === M.brick)) || (L.tiles[i] === 3); }   // 城牆、建築不打穿
+    for (var s0 = 0; s0 < N; s0++) {
+      if (!sl[s0] || L.tiles[s0] !== 2 || comp[s0] >= 0 || reach[s0] >= 0) continue;
+      // 這一塊封起來的平地
+      var cells = [s0], ci = stats.pockets++; comp[s0] = ci;
+      for (var h0 = 0; h0 < cells.length; h0++) {
+        var i = cells[h0], x = i % Wd;
+        [x > 0 ? i - 1 : -1, x < Wd - 1 ? i + 1 : -1, i - Wd, i + Wd].forEach(function (j) { if (j >= 0 && j < N && sl[j] && L.tiles[j] === 2 && comp[j] < 0 && reach[j] < 0 && Math.abs(Z[j] - Z[i]) <= 1) { comp[j] = ci; cells.push(j); } });
+      }
+      stats.tiles += cells.length;
+      // 從這一塊往外找最近走得到的格子
+      var prev = new Int32Array(N).fill(-2), dep = {}, q = cells.slice(), hit = -1;
+      cells.forEach(function (c) { prev[c] = -1; dep[c] = 0; });
+      for (var h1 = 0; h1 < q.length && hit < 0; h1++) {
+        var a = q[h1], ax = a % Wd; if (dep[a] >= W.CARVE_MAX) continue;
+        var nb = [ax > 0 ? a - 1 : -1, ax < Wd - 1 ? a + 1 : -1, a - Wd, a + Wd];
+        for (var k = 0; k < 4; k++) {
+          var j = nb[k]; if (j < 0 || j >= N || prev[j] !== -2) continue;
+          if (reach[j] >= 0 && L.walk(j)) { prev[j] = a; hit = j; break; }
+          if (blockedHard(j)) continue;
+          prev[j] = a; dep[j] = dep[a] + 1; q.push(j);
+        }
+      }
+      if (hit >= 0) {
+        var path = []; for (var p = prev[hit]; p >= 0 && comp[p] !== ci; p = prev[p]) path.unshift(p);
+        var start = path.length ? prev[path[0]] : prev[hit], za = Z[start], zb = Z[hit], n = path.length + 1;
+        path.forEach(function (t, k2) {
+          var wet = M && (MT[t] === M.water || MT[t] === M.spring || MT[t] === M.falls || MT[t] === M.lava);
+          Z[t] = Math.round(za + (zb - za) * (k2 + 1) / n);
+          if (wet) { MT[t] = M.slab; Z[t] = Math.max(Z[t], 1); }        // 搭橋
+          L.tiles[t] = 0; sl[t] = 0; (L._carved = L._carved || []).push(t);
+        });
+        cells.forEach(function (c) { L.tiles[c] = 0; sl[c] = 0; });
+        stats.carved++;
+        reach = L.dist(Math.floor(L.center.x), Math.floor(L.center.y) + 2);   // 接上之後重算（後面的小塊可能已經連到了）
+      } else {
+        var kinds = ['pine', 'oak'];
+        cells.forEach(function (c, k3) { L.tiles[c] = 3; sl[c] = 2; L.props.push({ kind: kinds[k3 % 2], x: c % Wd, y: (c / Wd) | 0, v: k3 % 4 }); });
+        stats.forest++;
+      }
+    }
+    fg.forEach(function (a) { L.tiles[a[0]] = a[1]; });
+    if (stats.carved) L.reach = L.dist(Math.floor(L.center.x), Math.floor(L.center.y) + 2);
+    L._unseal = stats;
+    return stats;
+  };
+  // 走不到的平地（測試用）：封起來的格子、周圍是平的、主角走不到
+  W.lostFlat = function (L) {
+    var Wd = L.w, N = Wd * L.h, sl = L.sealed, n = 0; if (!sl) return 0;
+    var fg = []; (L.fortGates || []).forEach(function (g) { (g.tiles || []).forEach(function (ti) { fg.push([ti, L.tiles[ti]]); L.tiles[ti] = 0; }); });
+    var reach = L.dist(Math.floor(L.center.x), Math.floor(L.center.y) + 2);
+    fg.forEach(function (a) { L.tiles[a[0]] = a[1]; });
+    for (var i = 0; i < N; i++) if (sl[i] === 1 && L.tiles[i] === 2 && reach[i] < 0) n++;
+    return n;
+  };
+  var mk0 = C.make;
+  C.make = function () {
+    var L = mk0.apply(this, arguments);
+    try { if (L && L.city) W.unseal(L); } catch (e) { console.error(e); }
+    return L;
+  };
+
   // ================= 山寨：持續補人 =================
   W.REFILL_T = 20; W.BOSS_T = 120;
   function cloneFrom(L, d, lair) {

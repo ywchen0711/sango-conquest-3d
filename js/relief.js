@@ -1092,7 +1092,8 @@
     if (ri < WORLD.length - 1) L.objs.push({ kind: 'road', x: W - 1.5, y: east.y + 0.5, to: ri + 1, side: 'west' });
     var d = L.dist(L.westIn.x, L.westIn.y);
     // 走不到的地方：封起來 (之後不會有怪或寶箱生在那裡)
-    for (i = 0; i < W * H; i++) if (L.tiles[i] === 0 && d[i] < 0) L.tiles[i] = 2;
+    L.sealed = L.sealed || new Uint8Array(W * H);
+    for (i = 0; i < W * H; i++) if (L.tiles[i] === 0 && d[i] < 0) { L.tiles[i] = 2; L.sealed[i] = 1; }
     L.wpAt = { x: 7, y: west.y };
     for (var t2 = 0; t2 < 40 && (L.solid(L.wpAt.x, L.wpAt.y) || L.solid(L.wpAt.x, L.wpAt.y + 1)); t2++) L.wpAt = { x: 6 + (t2 % 4), y: west.y - 2 + Math.floor(t2 / 4) % 5 };
     L.objs.push({ kind: 'waypoint', x: L.wpAt.x + 0.5, y: L.wpAt.y - 0.5, world: ri });
