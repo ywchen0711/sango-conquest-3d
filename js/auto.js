@@ -21,6 +21,29 @@
     plan: ''           // 照筆記本裡哪一則配裝建議走 (筆記 id；空的 = 內建判斷)
   };
   var QRANK = { normal: 0, magic: 1, rare: 2, set: 3, unique: 3, runeword: 3 };
+  // 天下爭霸：下一座要去的城（相鄰的敵城；沒有就沿著我軍城池往最近的敵城走）
+  function nextCity(cq, from) {
+    var C = S.Conq, prev = {}, Q = [from]; prev[from] = from;
+    while (Q.length) {
+      var c = Q.shift();
+      if (c !== from && cq.own[c] !== cq.fac) { while (prev[c] !== from) c = prev[c]; return c; }
+      (C.ADJ[c] || []).forEach(function (n) { if (prev[n] == null) { prev[n] = c; Q.push(n); } });
+    }
+    return null;
+  }
+  // 附近練功：場上的敵人少於 8 個就從 18 格外補幾批（用這張地圖原本的出怪點）
+  function refill(L, me) {
+    if (!L._sp0 || !L._sp0.length) return;
+    if ((L._refT || 0) > A.clock) return; L._refT = A.clock + 8;
+    var foes = L.ents.filter(function (e) { return e.kind === 'mon' && !e.dead && !e.fort && e.side !== 0; }).length;
+    if (foes >= 8 || L.spawns.length >= 3) return;
+    var far = L._sp0.filter(function (s) { return dist(me, s) > 18 && dist(me, s) < 60 && !L.solid(s.x + 0.5, s.y + 0.5); });
+    for (var i = 0; i < 3 && far.length; i++) { var s0 = far.splice(Math.floor(Math.random() * far.length), 1)[0], c = {}; for (var kk in s0) c[kk] = s0[kk]; c.mlvl = L.mlvl; L.spawns.push(c); }
+  }
+  function patrolPt(L, me) {
+    for (var t = 0; t < 12; t++) { var x = me.x + (Math.random() - 0.5) * 40, y = me.y + (Math.random() - 0.5) * 40; if (x > 1 && y > 1 && x < L.w - 1 && y < L.h - 1 && !L.solid(x, y) && (!L.reach || L.reach[Math.floor(y) * L.w + Math.floor(x)] >= 0)) return { x: x, y: y }; }
+    return null;
+  }
   A.cfg = function () {
     var h = G.hero; h.auto = h.auto || {};
     for (var k in DEF) if (h.auto[k] == null) h.auto[k] = DEF[k];
@@ -40,7 +63,7 @@
   function seen(L, o) { return L.town || L.seen[Math.floor(o.y) * L.w + Math.floor(o.x)]; }
   // 走過去要多久：遠的目標 (支線入口、出口) 不能用固定 6 秒就放棄
   function walkLim(p) { A.pickLim = 4 + p.length / Math.max(2, G.st.speed || 4) * 1.6; }
-  function go(x, y) { var me = G.me; me.path = S.findPath(G.L, me.x, me.y, x, y, 8000); if (me.path) walkLim(me.path); return !!me.path; }
+  function go(x, y) { var me = G.me, dd = Math.hypot(x - me.x, y - me.y); me.path = S.findPath(G.L, me.x, me.y, x, y, Math.min(90000, Math.max(8000, Math.round(dd * dd * 1.2)))); if (me.path) walkLim(me.path); return !!me.path; }   // 地圖變大：遠的目標要多搜一點
   // 有路、而且不用繞一大圈 (峭壁、牆後面的東西繞太遠就不去，免得走過去又放棄、來回走)
   function goNear(x, y, ratio) {
     var me = G.me, p = S.findPath(G.L, me.x, me.y, x, y, 8000);
@@ -419,27 +442,29 @@
         if (sf) { A.state = '守城戰'; fight(L, me, h, sf); return; }
         A.state = '守城戰：守住城心'; if (dist(me, L.center) > 2) go(L.center.x, L.center.y); return;
       }
-      if (L.city && S.Conq && S.Conq.gap(L) > 3) {
-        var cq0 = S.Conq.ensure(h);                  // 等級差太大：退回自己的城練功
-        var home = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq0.own[o.to] === cq0.fac; })[0];
-        A.state = '等級不足，回城練功'; A.floorT = 0;
-        if (home) S.Conq.go(home.to, L.city, true); else S.Conq.resume(h);
-        return;
-      }
+      // 天下爭霸：兩種方式都不會「重刷本城」（那會把地圖整個重置，拆掉的器械、打破的城門都會回來）
       var rft = A.floorT < 300 ? nextFrontier(L, me) : null;
-      if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
-      if (L.city && S.Conq) {                        // 天下爭霸：先打守將攻城，攻下後往相鄰的敵城推進
-        var cq = S.Conq.ensure(h);
-        var fgate = S.Fort && cq.own[L.city] !== cq.fac ? S.Fort.blocking(L, me) : null;
-        if (fgate) { A.state = '攻破' + fgate.tag; fight(L, me, h, fgate); return; }   // 城門未破：先攻門
-        var aso = S.Assault && cq.own[L.city] !== cq.fac ? S.Assault.objective(L, me) : null;   // 士氣還高：先砍帥旗、燒糧倉、拆器械
-        if (aso) { A.state = '打擊士氣：' + (aso.tag || aso.name); fight(L, me, h, aso); return; }
-        if (cq.own[L.city] !== cq.fac && L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
-        var croad = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq.own[o.to] !== cq.fac; })[0];
-        if (croad && h.lvl + S.DIFFS[h.diff || 0].mlvl < S.Conq.lvl(h, croad.to) - 2) croad = null;   // 等級不夠就留下來練功
-        if (c.mode === 'push' && croad) { A.state = '進軍' + S.Conq.cityName(croad.to); go(croad.x, croad.y); if (dist(me, croad) < 1.5) { A.floorT = 0; S.Relief.travel(croad); } return; }
-        A.state = '重刷本城'; A.floorT = 0; S.Conq.go(L.city, null, true); return;
+      if (L.city && S.Conq) {
+        var cq = S.Conq.ensure(h), enemyHere = cq.own[L.city] !== cq.fac;
+        if (c.mode === 'push') {                       // 直接攻打敵城
+          if (enemyHere) {
+            var fgate = S.Fort ? S.Fort.blocking(L, me) : null;
+            if (fgate) { A.state = '攻破' + fgate.tag; fight(L, me, h, fgate); return; }   // 城門未破：先攻門
+            var aso = S.Assault ? S.Assault.objective(L, me) : null;   // 士氣還高：先砍帥旗、燒糧倉、拆器械
+            if (aso) { A.state = '打擊士氣：' + (aso.tag || aso.name); fight(L, me, h, aso); return; }
+            if (L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
+          }
+          var nx = nextCity(cq, L.city), croad = nx && L.objs.filter(function (o) { return o.kind === 'road' && o.city && o.to === nx; })[0];
+          if (croad) { A.state = (cq.own[nx] === cq.fac ? '行軍經過' : '進軍') + S.Conq.cityName(nx); go(croad.x, croad.y); if (dist(me, croad) < 1.5) { A.floorT = 0; S.Relief.travel(croad); } return; }
+        }
+        // 在附近練功：探索完就在本城四周找敵人打；敵人少了就從遠處補一批（不換地圖、不重置）
+        if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
+        refill(L, me);
+        var sp = L.spawns.filter(function (q) { return !q.sideBoss && !q.cityBoss; }).sort(function (a, b) { return dist(me, a) - dist(me, b); })[0];
+        if (sp) { A.state = '附近練功'; if (!go(sp.x + 0.5, sp.y + 0.5)) { var k = L.spawns.indexOf(sp); if (k >= 0) L.spawns.splice(k, 1); } return; }
+        A.state = '附近練功：巡邏'; var pt = patrolPt(L, me); if (pt) go(pt.x, pt.y); return;
       }
+      if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
       var road = L.objs.filter(function (o) { return o.kind === 'road' && o.to === L.region + 1; })[0];
       if (c.mode === 'push' && road) {
         A.state = '前往' + S.Relief.WORLD[road.to].name; go(road.x - 0.5, road.y);
@@ -517,7 +542,7 @@
     return '<h2>自動練功　<small>' + (A.on ? '<span class="on">進行中：' + A.state + '</span>' : '關閉') + '</small></h2>' +
       '<p class="hint">開啟後角色會自己打怪、用快捷列上的技能、開光環與召喚、撿寶、開寶箱、探索整層。會自己在城池間推進：等級夠就攻打相鄰的敵城，不夠就回自己的城練功。背包滿或藥水用完會回最近的我軍城池賣東西、補藥水，再回去。點地圖手動操作時會暫停 2 秒。</p>' +
       '<div class="auto-grid">' +
-      '<span>練功方式</span>' + sel('mode', [['push', '等級夠就攻打相鄰的敵城'], ['farm', '留在目前的城反覆練功']]) +
+      '<span>練功方式</span>' + sel('mode', [['push', '直接前往敵城攻打（攻下就往下一座）'], ['farm', '在周圍練功（不換地圖）']]) +
       '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇/套裝']]) +
       '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
       '<span>特殊數值不賣</span>' + sel('keep', S.KEEP_LEVELS) +

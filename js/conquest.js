@@ -232,6 +232,7 @@
       L.spawns.push({ x: cx, y: cy - 1, type: 'ironRider', n: 5, elite: 'unique', sideBoss: 1, cityBoss: 1, mlvl: lv, gname: C.general(owner, id) });
       L.sideBossAt = { x: cx, y: cy - 1 };
     }
+    L._sp0 = L.spawns.filter(function (s) { return !s.sideBoss && !s.cityBoss && !s.boss; }).map(function (s) { var c = {}; for (var k in s) c[k] = s[k]; return c; });   // 自動練功補怪用
     L.city = id; L.region = null;
     L.areaName = city.name + '（' + (mineCity ? '我軍' : C.facName(owner)) + '）';
     L.center = { x: cx, y: cy + 2 };
