@@ -51,13 +51,15 @@
       e.maxHp *= m.hp; e.hp *= m.hp; e.dmg *= m.dmg;
     });
   }
+  E.lvF = function (L) { return 1 + Math.max(0, ((L && L.mlvl) || 1) - 35) * 0.02; };   // 35 級後每級 +2% 生命（攻擊開根號）
   function harden(L) {
     if (!E.on || S.Siege && S.Siege.active && S.Siege.active()) return;
     L.ents.forEach(function (e) {
       if (e._hard || e.kind !== 'mon' || e.dead || e.side === 0) return;
       e._hard = 1;
       if (e.fort || e.siegeObj || e.siege || e.roamGen || e.npcOff || e.deputy || e.sideBoss || e.cityBoss || e.boss || e.unique || e.titan || !e.speed) return;
-      e.maxHp *= E.HARD.hp; e.hp *= E.HARD.hp; e.dmg *= E.HARD.dmg;
+      var lf = E.lvF(L);                                     // 高等級時裝備、技能成長比等級快：敵人也再硬一點
+      e.maxHp *= E.HARD.hp * lf; e.hp *= E.HARD.hp * lf; e.dmg *= E.HARD.dmg * Math.sqrt(lf);
     });
   }
 

@@ -113,16 +113,14 @@
   // 國力：比開局多打下幾座城。敵城每多一座 +2 級、守軍與守將也跟著變強
   C.power = function (h) { var q = C.ensure(h); return Math.max(0, C.mine(h).length - (q.fac === 'indep' ? 1 : Object.keys(START).filter(function (k) { return START[k] === q.fac; }).length)); };
   C.powerLv = function (h) { return C.power(h) * 3; };
+  // 城池等級跟著主角走（積木版平衡）：敵城比主角高 1～5 級（越深入越高、國力越大越高），我軍城池比主角低 1 級
+  //   以前是只看離開局主城的距離，開局等級 1 就碰到 9～13 級的敵人，到了 30 級之後敵人又追不上
   C.lvl = function (h, id) {
-    var q = C.ensure(h), enemy = q.own[id] !== q.fac;
-    var eLv = function (k) { return Math.min(95, 4 + C.hops(h, k) * 9 + C.powerLv(h)); };
+    var q = C.ensure(h), enemy = q.own[id] !== q.fac, hl = (h && h.lvl) || 1;
+    var eLv = function (k) { return Math.min(99, hl + 1 + Math.min(3, Math.max(0, C.hops(h, k) - 1)) + Math.min(2, Math.floor(C.power(h) / 4))); };
     if (enemy) return eLv(id) + S.DIFFS[h.diff || 0].mlvl;
-    // 自己的城：前線城比最強的相鄰敵城低 4 級，在這裡練功剛好追得上；後方城維持原本的等級
-    var lv = 2 + C.hops(h, id) * 7;
-    C.ADJ[id].forEach(function (n) { if (q.own[n] !== q.fac) lv = Math.max(lv, eLv(n) - 4); });
-    return Math.min(95, lv) + S.DIFFS[h.diff || 0].mlvl;
+    return Math.max(1, hl - 1) + S.DIFFS[h.diff || 0].mlvl;
   };
-  // 等級差：敵城的敵軍比主角高幾級（自己的城沒有懲罰，回城練功）
   C.gap = function (L) {
     var h = G.hero; if (!L || !L.city || !h || !h.conq || h.conq.own[L.city] === h.conq.fac) return 0;
     return Math.max(0, L.mlvl - S.DIFFS[h.diff || 0].mlvl - h.lvl);
