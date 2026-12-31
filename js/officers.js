@@ -497,6 +497,7 @@
       var ds = t.dataset;
       if (ds.gift && S.State) { S.State.reward(ds.gift); O.toggle(true); return; }
       if (ds.gear && O.gearUp) { O.gearUp(ds.gear); O.toggle(true); return; }
+      if (ds.odet && O.openDetail) { O.openDetail(ds.odet); return; }
       if (ds.form && O.canForm(ds.form)) q.form = ds.form;
       q.post = q.post || {};
       ['field', 'strat', 'unpost'].forEach(function (k) { if (ds[k]) delete q.post[ds[k]]; });
