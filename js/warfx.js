@@ -118,7 +118,7 @@
   var def = null;      // { cur, objs, rockT, drumT }
   function startDefense(cur) {
     var L = cur.L, g0 = (L.gateNear && L.gateNear[cur.src]) || L.gates[cur.src];
-    def = { cur: cur, L: L, objs: [], rockT: 5, drumT: 10, first: 1 };
+    def = { cur: cur, L: L, objs: [], guards: [], rockT: 5, drumT: 10, first: 1 };
     if (g0) {                                            // 敵軍大營
       var cx = L.center.x, cy = L.center.y, dx = g0.x - cx, dy = g0.y - cy, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
       var bx = g0.x + ux * 4, by = g0.y + uy * 4, col = facColor(cur.fac);
@@ -134,7 +134,7 @@
       if (!g.mine) return;
       var cx = L.center.x + 0.5, cy = L.center.y + 0.5, dx = cx - g.x, dy = cy - g.y, l = Math.hypot(dx, dy) || 1;
       var p = { x: g.x + dx / l * 2, y: g.y + dy / l * 2 };
-      for (var k = 0; k < 3; k++) { var e = troop(keys[k === 2 ? 2 : k], p.x + rnd(-1, 1), p.y + rnd(-1, 1), '守門兵'); e.militia = 1; e.post = { x: p.x + (k - 1) * 0.9, y: p.y }; n++; }
+      for (var k = 0; k < 3; k++) { var e = troop(keys[k === 2 ? 2 : k], p.x + rnd(-1, 1), p.y + rnd(-1, 1), '守門兵'); e.militia = 1; e.post = { x: p.x + (k - 1) * 0.9, y: p.y }; def.guards.push(e); n++; }
     });
     if (n) G.msg('各城門守軍 ' + n + ' 人就位', '#a0c8a0');
     banner('敵軍壓境', C.facName(cur.fac) + ' 大軍兵臨城下');
@@ -142,6 +142,7 @@
   function endDefense() {
     if (!def) return;
     var L = def.L; L.objs = L.objs.filter(function (o) { return def.objs.indexOf(o) < 0; });
+    def.guards.forEach(function (e) { if (!e.dead) { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
     def = null;
   }
   function defenseTick(dt) {

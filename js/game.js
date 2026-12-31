@@ -242,33 +242,55 @@
   }
 
   // A* (8 方向，不切牆角)；回傳格子中心的路徑
+  // A* 尋路：二元堆積 + 重複使用的陣列（地圖大，舊版每次掃整個 open 清單太慢）
+  var PF = { n: 0, gen: 0 };
+  function pfEnsure(n) {
+    if (PF.n >= n) return;
+    PF.n = n; PF.g = new Float32Array(n); PF.from = new Int32Array(n); PF.seen = new Uint32Array(n); PF.done = new Uint32Array(n); PF.gen = 0;
+    PF.hi = new Int32Array(1024); PF.hf = new Float32Array(1024);
+  }
+  function hpush(id, f, sz) {
+    if (sz >= PF.hi.length) { var ni = new Int32Array(PF.hi.length * 2), nf = new Float32Array(PF.hi.length * 2); ni.set(PF.hi); nf.set(PF.hf); PF.hi = ni; PF.hf = nf; }
+    var hi = PF.hi, hf = PF.hf, i = sz;
+    while (i > 0) { var p = (i - 1) >> 1; if (hf[p] <= f) break; hi[i] = hi[p]; hf[i] = hf[p]; i = p; }
+    hi[i] = id; hf[i] = f;
+  }
+  function hpop(sz) {                                       // 取出最小的，回傳 id（sz 是取出前的大小）
+    var hi = PF.hi, hf = PF.hf, top = hi[0], last = sz - 1, id = hi[last], f = hf[last], i = 0;
+    while (true) { var l = i * 2 + 1; if (l >= last) break; var r = l + 1, c = r < last && hf[r] < hf[l] ? r : l; if (hf[c] >= f) break; hi[i] = hi[c]; hf[i] = hf[c]; i = c; }
+    hi[i] = id; hf[i] = f;
+    return top;
+  }
   S.findPath = function (L, sx, sy, tx, ty, maxN) {
     sx = Math.floor(sx); sy = Math.floor(sy); tx = Math.floor(tx); ty = Math.floor(ty);
     if (L.solid(tx, ty)) return null;
-    var w = L.w, start = sy * w + sx, goal = ty * w + tx;
-    var g = new Map(), from = new Map(), open = [start], f = new Map();
-    g.set(start, 0); f.set(start, 0);
-    var n = 0;
-    while (open.length && n++ < (maxN || 4000)) {
-      var bi = 0;
-      for (var i = 1; i < open.length; i++) if (f.get(open[i]) < f.get(open[bi])) bi = i;
-      var cur = open[bi]; open.splice(bi, 1);
+    var w = L.w, h = L.h, T = L.tiles, start = sy * w + sx, goal = ty * w + tx;
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) return null;
+    pfEnsure(w * h);
+    var gen = ++PF.gen; if (gen > 4e9) { PF.seen.fill(0); PF.done.fill(0); gen = PF.gen = 1; }
+    var G2 = PF.g, FR = PF.from, SE = PF.seen, DN = PF.done, sz = 0, n = 0, lim = maxN || 4000;
+    function solid(x, y) { if (x < 0 || y < 0 || x >= w || y >= h) return true; var t = T[y * w + x]; return t !== 0 && t !== 5; }
+    G2[start] = 0; SE[start] = gen; FR[start] = -1; hpush(start, 0, sz++);
+    while (sz && n < lim) {
+      var cur = hpop(sz); sz--;
+      if (DN[cur] === gen) continue;
+      DN[cur] = gen; n++;
       if (cur === goal) {
         var path = [], c = cur;
-        while (c !== start) { path.push({ x: c % w + 0.5, y: ((c / w) | 0) + 0.5 }); c = from.get(c); }
+        while (c !== start) { path.push({ x: c % w + 0.5, y: ((c / w) | 0) + 0.5 }); c = FR[c]; }
         return path.reverse();
       }
-      var cx = cur % w, cy = (cur / w) | 0;
+      var cx = cur % w, cy = (cur / w) | 0, gc = G2[cur];
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
         var nx = cx + dx, ny = cy + dy;
-        if (L.solid(nx, ny)) continue;
-        if (dx && dy && (L.solid(cx + dx, cy) || L.solid(cx, cy + dy))) continue;
-        var nid = ny * w + nx, ng = g.get(cur) + (dx && dy ? 1.414 : 1);
-        if (g.has(nid) && g.get(nid) <= ng) continue;
-        g.set(nid, ng); from.set(nid, cur);
-        f.set(nid, ng + Math.max(Math.abs(tx - nx), Math.abs(ty - ny)));
-        if (open.indexOf(nid) < 0) open.push(nid);
+        if (solid(nx, ny)) continue;
+        if (dx && dy && (solid(cx + dx, cy) || solid(cx, cy + dy))) continue;
+        var nid = ny * w + nx; if (DN[nid] === gen) continue;
+        var ng = gc + (dx && dy ? 1.414 : 1);
+        if (SE[nid] === gen && G2[nid] <= ng) continue;
+        SE[nid] = gen; G2[nid] = ng; FR[nid] = cur;
+        hpush(nid, ng + Math.max(Math.abs(tx - nx), Math.abs(ty - ny)), sz++);
       }
     }
     return null;
@@ -1035,10 +1057,10 @@
     if (e.chT > 1.5) { if (!flow) { markUnreach(e, tgt); return false; } e.chT = 0; e.chBest = d; e.cpath = null; }
     if (walkLine(L, e.x, e.y, tgt.x, tgt.y)) { e.cpath = null; moveToward(L, e, tgt.x, tgt.y, spd, dt); return true; }
     if (flow) { var fd = flowDir(L, e); if (fd) { moveToward(L, e, fd.x, fd.y, spd, dt); return true; } }
-    if (!e.cpath || (e.cpathT -= dt) <= 0) {
+    if ((e.cpathT -= dt) <= 0) {                               // 找不到路時也要等一下再重找（以前每格都重找，大地圖很吃效能）
       e.cpathT = 0.6 + Math.random() * 0.3;
       e.cpath = S.findPath(L, e.x, e.y, tgt.x, tgt.y, 1500);
-      if (!e.cpath || e.cpath.length > d * 3 + 12) { e.cpath = null; if (!flow) { markUnreach(e, tgt); return false; } }
+      if (!e.cpath || e.cpath.length > d * 3 + 12) { e.cpath = null; e.cpathT = 1.5 + Math.random(); if (!flow) { markUnreach(e, tgt); return false; } }
     }
     if (e.cpath && e.cpath.length) { if (moveToward(L, e, e.cpath[0].x, e.cpath[0].y, spd, dt)) e.cpath.shift(); }
     else moveToward(L, e, tgt.x, tgt.y, spd, dt);

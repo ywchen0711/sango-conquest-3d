@@ -115,11 +115,14 @@
     var q = C.ensure(G.hero), posted = S.Garrison ? S.Garrison.posted(city).slice() : [];
     var D = S.Off && S.Off.data ? S.Off.data : function () { return { w: 70, t: 70 }; };
     posted.sort(function (a, b) { return (D(b).w + D(b).t) - (D(a).w + D(a).t); });
-    var g = C.general(q.fac, city), out = posted.slice();
-    if (g && g !== '無名校尉' && out.indexOf(g) < 0) out.push(g);
-    if (!out.length) out.push('守城校尉');
-    return out.slice(0, 5);
+    var g = C.general(q.fac, city), out = posted.slice(), me = realHero().name;
+    if (g && g !== '無名校尉' && g !== me && out.indexOf(g) < 0) out.push(g);
+    out = out.filter(function (n) { return n !== me; }).slice(0, 4);
+    if (!out.length) return [me, '守城校尉'];                      // 沒有守將：主角親自上陣
+    return out.concat([me]);                                      // 也可以選主角親自上陣
   }
+  function realHero() { return ctl ? ctl.real : G.hero; }
+  Sg.realHero = realHero;
   function defender(city) { return candidates(city)[0]; }
   // 守城老將：每守住一次城，下次上陣高一級（最多 +5）
   function offsOf(h) { return S.Off && S.Off.ensure ? S.Off.ensure(h) : {}; }
@@ -136,6 +139,7 @@
   function takeCommand(city, pick, keep) {
     if (ctl) return;
     var real = G.hero, me = G.me, name = pick || defender(city);
+    if (name === real.name) return;                               // 主角親自上陣：不用換人
     var d = S.Off && S.Off.data ? S.Off.data(name) : { type: 'gen', w: 70, t: 70, z: 50 }, cls = clsFor(d);
     if (!S.CLASSES[cls]) cls = real.cls;
     var lv = lvFor(real, city, name);
@@ -197,24 +201,39 @@
     if (!el) { el = document.createElement('div'); el.id = 'sgchoice'; document.body.appendChild(el); }
     var gn = attackers(3).join('、');
     var real = ctl ? ctl.real : G.hero, cn = cur.cands || [];
-    var pick = ctl && cn.length > 1 ? '<div class="sgdef"><i>上陣守將</i>' + cn.map(function (n) {
+    var now = ctl ? ctl.name : real.name;
+    var pick = cn.length > 1 ? '<div class="sgdef"><i>上陣守將</i>' + cn.map(function (n) {
+      if (n === real.name) return '<button data-d="' + n + '"' + (n === now ? ' class="on"' : '') + ' title="主角親自上陣"><b>' + n + '（主角）</b><small>' + S.CLASSES[real.cls].name + '・' + real.lvl + ' 級</small></button>';
       var d = S.Off && S.Off.data ? S.Off.data(n) : { w: 70, t: 70 }, v = Sg.vet(n, real);
-      return '<button data-d="' + n + '"' + (n === ctl.name ? ' class="on"' : '') + ' title="武 ' + d.w + '・統 ' + d.t + (v ? '・守城老將 +' + v + ' 級' : '') + '"><b>' + n + '</b><small>' + S.CLASSES[clsFor(d)].name + '・' + lvFor(real, cur.city, n) + ' 級' + (v ? '★' + v : '') + '</small></button>';
+      return '<button data-d="' + n + '"' + (n === now ? ' class="on"' : '') + ' title="武 ' + d.w + '・統 ' + d.t + (v ? '・守城老將 +' + v + ' 級' : '') + '"><b>' + n + '</b><small>' + S.CLASSES[clsFor(d)].name + '・' + lvFor(real, cur.city, n) + ' 級' + (v ? '★' + v : '') + '</small></button>';
     }).join('') + '</div>' : '';
     var dv = S.State ? S.State.dev(cur.city) : null, dtx = dv && (dv.wall || dv.troop) ? '<p class="dv">城防：' + (dv.wall ? '城牆 ' + dv.wall + ' 級（城門更堅固）' : '') + (dv.wall && dv.troop ? '・' : '') + (dv.troop ? '守城兵 ' + S.State.militia(cur.city) + ' 人' : '') + '</p>' : '';
-    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' + (ctl ? '<p>由守將 <b class="me">' + ctl.name + '</b> 指揮守城（你操作他）</p>' : '') + pick + dtx +
-      '<button data-m="hold"><b>死守城池</b><small>關上城門，靠箭樓、熱油鍋固守。敵軍會推衝車撞門，分三波來攻。</small></button>' +
+    el.innerHTML = '<h3>守城戰・' + C.cityName(cur.city) + '</h3><p>' + C.facName(cur.fac) + ' 大軍來犯，領兵武將：<b>' + gn + '</b></p>' + (ctl ? '<p>由守將 <b class="me">' + ctl.name + '</b> 指揮守城（你操作他）</p>' : '<p>由 <b class="me">' + real.name + '</b> 親自守城</p>') + pick + dtx +
+      '<button data-m="hold"><b>死守城池</b><small>關上城門，靠箭樓、熱油鍋固守。敵軍會推衝車撞門、架雲梯，全軍一起殺到。</small></button>' +
       '<button data-m="sortie"><b>出城迎戰</b><small>在城外列陣迎擊，沒有城防支援，敵軍一口氣殺到。斬殺敵軍主將，全軍潰逃，賞賜加倍。</small></button>' +
-      '<p class="t">15 秒內沒選就死守</p>';
+      '<p class="t">9 秒內沒選就死守</p>';
     el.onclick = function (ev) { var d = ev.target.closest('[data-d]'); if (d) return Sg.pickDef(d.dataset.d); var b = ev.target.closest('[data-m]'); if (b) Sg.choose(b.dataset.m); };
   }
   // 換一位守將上陣（選死守或出城之前）
   Sg.pickDef = function (name) {
-    if (!cur || cur.mode || !ctl || ctl.name === name || (cur.cands || []).indexOf(name) < 0) return;
-    var keep = { origin: ctl.origin, pets: ctl.pets }, L = cur.L;
-    G.hero = ctl.real; ctl = null;
-    L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
+    if (!cur || cur.mode || (cur.cands || []).indexOf(name) < 0) return;
+    var real = realHero(), L = cur.L, me = G.me;
+    if (ctl ? ctl.name === name : name === real.name) return;
+    if (name === real.name) {                                     // 換回主角親自上陣：留在原地
+      var c = ctl; ctl = null;
+      L.ents.forEach(function (e) { if (e.kind === 'minion') { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
+      G.hero = real; G.dead = 0; me.dead = false; me.buffs = []; me.cds = {}; me.busy = 0;
+      G.refresh(); me.hp = Math.max(1, Math.min(me.maxHp, c.origin.hp || me.maxHp)); me.mp = Math.min(me.maxMp, c.origin.mp || me.maxMp);
+      (c.pets || []).forEach(function (m) { m.x = me.x + (Math.random() - 0.5) * 2; m.y = me.y + (Math.random() - 0.5) * 2; if (L.solid(m.x, m.y)) { m.x = me.x; m.y = me.y; } m.path = null; m.dead = false; m.gone = 0; L.ents.push(m); });
+      if (S.Garrison) S.Garrison.guards(L, true);
+      G.msg('★ ' + real.name + ' 親自上陣守城', '#f0d890');
+      C.hud && C.hud(); choiceUI(true); return;
+    }
+    var keep = ctl ? { origin: ctl.origin, pets: ctl.pets } : null;
+    if (ctl) { G.hero = ctl.real; ctl = null; }
+    L.ents.forEach(function (e) { if (e.kind === 'minion' && (keep || e.general)) { e.dead = true; e.gone = 1; e.deathT = 0.01; } });
     takeCommand(cur.city, name, keep);
+    if (!ctl) return;
     if (S.Garrison) S.Garrison.guards(L, true);
     dropSelf(L);
     G.msg('★ 改由 ' + ctl.name + '（' + S.CLASSES[ctl.gh.cls].name + '・' + ctl.gh.lvl + ' 級）上陣守城', '#f0d890');

@@ -22,7 +22,7 @@
   W3.target = function () { return TA; };
   W3.snapAng = function () { ANG = TA; };
   var R = null, scene, cam, sun, hemi, cvs = null, cur = null, figs = new Map(), objM = new Map(), itemM = new Map(), projM = [], fxM = [], areaM = [], teleM = [], chipsA = [], chipGeo = null, chipMat = {};
-  var E = 0.5, XR = null, XM = null;
+  var E = 0.5, XR = null, XM = null, XME = null;
 
   function init() {
     if (R !== null) return R;
@@ -280,7 +280,9 @@
   W3.render = function (L, me, W, H, k, camX, camY, camH, shake) {
     if (!init()) return false;
     var cw = Math.round(W / Rd.dpr), ch = Math.round(H / Rd.dpr);
-    if (R.getPixelRatio() !== Rd.dpr) R.setPixelRatio(Rd.dpr);
+    qTick();
+    var qpr = QL.lv === 0 ? Rd.dpr : QL.lv === 1 ? Math.min(Rd.dpr, 1.25) : Math.min(Rd.dpr, 1);
+    if (R.getPixelRatio() !== qpr) R.setPixelRatio(qpr);
     var sz = R.getSize(new T.Vector2()); if (sz.x !== cw || sz.y !== ch) R.setSize(cw, ch, false);
     if (cur !== L) setLevel(L);
     var now = G.time || performance.now() / 1000, dt = Math.min(.1, Math.max(0, now - (W3.lastT || now))); W3.lastT = now;
@@ -441,18 +443,31 @@
     fogUpdate(L, me, dt);
     FOG.pt -= dt; if (FOG.pt <= 0) { FOG.pt = 0.5; fogPatchAll(scene); }
     R.render(scene, cam);
-    // 主角被城牆、山擋住時：被擋住的部分畫成半透明的剪影
-    var hr = figs.get(me);
-    // 牆後輪廓：只有在主角和鏡頭之間真的有牆或高地擋住時才畫（不然會連主角自己的背面一起畫出來，整個人發白）
-    function blocked() {
-      var y0 = (me._rz3 || 0) * E;
-      var bs = Math.sin(ANG), bc = Math.cos(ANG);
-      for (var d = .6; d < 16; d += .35) { var hy = y0 + .9 + SN * d; for (var ox = -.3; ox <= .3; ox += .3) if (zTop(cur, me.x + bs * CS * d + bc * ox, me.y + bc * CS * d - bs * ox) > hy) return true; }
+    // 被城牆、城門、山擋住的單位：被擋住的部分畫成半透明剪影（主角與我軍淡黃、敵軍紅色）
+    //   只畫真的被地形擋住的（每 0.25 秒檢查一次），不然會連自己的背面一起畫出來，整個人發白
+    var bs = Math.sin(ANG), bc = Math.cos(ANG);
+    function blockedAt(x, y, z) {
+      for (var d = .6; d < 14; d += .4) { var hy = z + .9 + SN * d; for (var ox = -.3; ox <= .3; ox += .3) if (zTop(cur, x + bs * CS * d + bc * ox, y + bc * CS * d - bs * ox) > hy) return true; }
       return false;
     }
-    if (hr && !hr.dying && cur && blocked()) {
-      if (!XR) { XR = new T.Scene(); XM = new T.MeshBasicMaterial({ color: '#d8c8a0', transparent: true, opacity: .45, depthWrite: false, depthFunc: T.GreaterDepth }); XR.overrideMaterial = XM; }
-      var par = hr.f.parent; XR.add(hr.f); R.autoClear = false; R.render(XR, cam); R.autoClear = true; par.add(hr.f);
+    var xA = [], xE = [];
+    if (cur) figs.forEach(function (rec, e) {
+      if (rec.dying || rec.st || !rec.f.visible || e.dead || !rec.f.parent) return;
+      if (Math.abs(e.x - camX) > hw + 2 || Math.abs(e.y - camY) > hh / SN + 2) return;
+      rec.blkT = (rec.blkT || 0) - dt;
+      if (rec.blkT <= 0 || rec.bAng !== ANG) { rec.blkT = .25 + Math.random() * .1; rec.bAng = ANG; rec.blk = blockedAt(e.x, e.y, (e._rz3 || 0) * E); }
+      if (rec.blk) (e === me || e.side === 0 ? xA : xE).push(rec.f);
+    });
+    if (xA.length || xE.length) {
+      if (!XR) { XR = new T.Scene(); XM = new T.MeshBasicMaterial({ color: '#d8c8a0', transparent: true, opacity: .45, depthWrite: false, depthFunc: T.GreaterDepth }); XME = XM.clone(); XME.color.set('#d86a50'); XME.opacity = .5; }
+      R.autoClear = false;
+      [[xA, XM], [xE, XME]].forEach(function (P) {
+        if (!P[0].length) return;
+        var pars = P[0].map(function (f) { return f.parent; });
+        P[0].forEach(function (f) { XR.add(f); }); XR.overrideMaterial = P[1]; R.render(XR, cam);
+        P[0].forEach(function (f, i) { pars[i].add(f); });
+      });
+      R.autoClear = true;
     }
     return true;
   };
@@ -512,7 +527,31 @@
     var L = G.L; if (!FOG.vis || FOG.L !== L || fogOff(L)) return 1;
     var i = Math.floor(y) * L.w + Math.floor(x); return FOG.vis[i] || 0;
   };
-  W3.hidden = function (e) { return e !== G.me && e.side !== 0 && !e.fort && !e.siegeObj && W3.visAt(e.x, e.y) < .3; };
+  // 迷霧只藏遠方的敵人：主角身邊 15 格內、攻守城的敵軍與敵將一律看得到（不會被城牆擋住就消失）
+  W3.hidden = function (e) {
+    if (e === G.me || e.side === 0 || e.fort || e.siegeObj || e.siege || e.siegeGen || e.cityBoss || e.awake) return false;
+    var me = G.me; if (me && Math.abs(e.x - me.x) < 15 && Math.abs(e.y - me.y) < 15) return false;
+    return W3.visAt(e.x, e.y) < .3;
+  };
+  W3._R = function () { return R; };
+  // ---- 自動畫質：持續太慢就降解析度與陰影，順了再調回來 ----
+  var QL = { lv: 0, ema: 16, last: 0, evalT: 0, good: 0, lock: null };
+  function qApply() {
+    var ms = QL.lv >= 2 ? 1024 : 2048;
+    if (sun && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  }
+  function qTick() {
+    var t = performance.now();
+    if (QL.last) { var fdt = t - QL.last; if (fdt < 250) QL.ema = QL.ema * 0.95 + fdt * 0.05; }
+    QL.last = t;
+    if (QL.lock != null) { if (QL.lv !== QL.lock) { QL.lv = QL.lock; qApply(); } return; }
+    if (t < QL.evalT) return; QL.evalT = t + 2000;
+    if (QL.ema > 26 && QL.lv < 2) { QL.lv++; QL.good = 0; qApply(); }
+    else if (QL.ema < 17 && QL.lv > 0) { if (++QL.good >= 4) { QL.lv--; QL.good = 0; qApply(); } }
+    else QL.good = 0;
+  }
+  W3.quality = function (lv) { if (lv === undefined) return { lv: QL.lv, ms: +QL.ema.toFixed(1), lock: QL.lock }; QL.lock = lv; };
+  W3.info = function () { return R && R.info ? { calls: R.info.render.calls, tris: R.info.render.triangles, geo: R.info.memory.geometries, tex: R.info.memory.textures, figs: figs.size } : null; };
   W3.chips = function (x, y, color, n, pow) {
     if (!scene || !cur) return;
     chipGeo = chipGeo || new T.BoxGeometry(.16, .1, .16);
