@@ -201,6 +201,7 @@
     L.lairs = list;
     var avoid = []; L.reach0 = L.reach ? L.reach.slice() : null;
     var gk = Object.keys(L.gates || {}); if (!gk.length) return list;
+    var fgT = []; (L.fortGates || []).forEach(function (g) { (g.tiles || []).forEach(function (ti) { fgT.push([ti, L.tiles[ti]]); L.tiles[ti] = 0; }); });   // 量路時城門當作開著
     L.baseO = L.gates[gk[0]]; L.base = L.dist(L.baseO.x, L.baseO.y);
     function tryBuild(R0, build, terra) { for (var t = 0; t < 6; t++) { var p = site(L, r, R0, avoid, terra); if (!p) return; var a = build(L, r, p); if (a) { list.push(a); avoid.push(a); return; } avoid.push({ x: p.x, y: p.y, r: 1 }); } }
     if (Lr.force || r() < Lr.P.camp) {
@@ -209,6 +210,7 @@
       for (var oi = 0; oi < order.length && !list.length; oi++) (function (sz) { var Rz = Lr.SIZES[sz].R; tryBuild(Rz + 1, function (L2, r2, p) { return buildCamp(L2, r2, p, sz); }, sz !== 'small'); })(order[oi]);
     }
     if (r() < Lr.P.cave) tryBuild(10, buildCave);
+    fgT.forEach(function (a) { L.tiles[a[0]] = a[1]; });
     if (list.length && L.reach) L.reach = L.dist(Math.floor(L.w / 2), Math.floor(L.h / 2) + 2);
     delete L.base; delete L.baseO;
     return list;

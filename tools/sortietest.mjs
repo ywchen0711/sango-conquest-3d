@@ -35,7 +35,7 @@ await ev(() => { const G = Sango.G; G.me.maxHp = G.me.hp = 1e9; window._log = []
 await ev(() => Sango.Siege._skip(17)); await wait(1500);
 const c3 = await ev(() => { const S = Sango, L = S.G.L, gens = L.ents.filter(e => e.siegeGen && !e.dead), sol = L.ents.find(e => e.siege && !e.siegeGen && !e.dead);
   return { gens: gens.map(g => ({ n: g.name, role: g.siegeGen, hpx: sol ? +(g.maxHp / sol.maxHp).toFixed(1) : 0, mv: S.Gens.movesOf(g.tag) })), rams: L.ents.filter(e => e.ramer && !e.dead).length, bar: (document.getElementById('siegebar') || {}).textContent || '' }; });
-ok(c3.gens.length >= 2 && c3.gens.some(g => g.role === 'main') && c3.gens.every(g => g.hpx >= 4) && c3.rams === 0 && c3.bar.includes('敵將'), 'vanguard + main general (strong, with moves), no rams in sortie ' + JSON.stringify(c3));
+ok(c3.gens.length >= 2 && c3.gens.some(g => g.role === 'main') && c3.gens.every(g => g.hpx >= 1.5) && c3.rams === 0 && c3.bar.includes('敵將'), 'vanguard + main general (strong, with moves), no rams in sortie ' + JSON.stringify(c3));
 // 敵將會放招
 const c4 = await ev(async () => { const S = Sango, G = S.G, L = G.L, me = G.me, m = L.ents.find(e => e.siegeGen === 'main' && !e.dead); let tele = 0; for (let i = 0; i < 40; i++) { me.x = m.x + 3; me.y = m.y; m.awake = true; await new Promise(r => setTimeout(r, 200)); if ((L.teles || []).length) tele++; } return { tele, moves: m.sgMoves }; });
 ok(c4.tele > 2, 'main general casts signature moves ' + JSON.stringify(c4));

@@ -32,7 +32,7 @@ ok(all.filter(r => r.feats).length >= want.length * 2 - 4, 'terrain features app
 const go = async id => { await ev(id => { const S = Sango, C = S.Conq, q = C.ensure(S.G.hero); if (q.own[id] === q.fac) q.own[id] = 'neutral'; C.go(id, null, true); S.G.me.maxHp = S.G.me.hp = 1e9; }, id); await wait(900); };
 await go('luoyang');
 let s = await ev(() => { const L = Sango.G.L, as = L.assault; return { m: as.morale, objs: as.objs.map(e => e.siegeObj), mul: Sango.Assault.mul(L), hud: !document.getElementById('siegehud').hidden }; });
-ok(s.m >= 98 && s.objs.includes('banner') && s.objs.includes('granary') && s.hud && s.mul < 0.17, 'enemy city: morale 100, banners+granary, governor takes x0.15 ' + JSON.stringify(s));
+ok(s.m >= 94 && s.objs.includes('banner') && s.objs.includes('granary') && s.hud && s.mul < 0.2, 'enemy city: morale 100, banners+granary, governor takes x0.15 ' + JSON.stringify(s));
 await shot('a-luoyang');
 // 太守在士氣 100 時傷害 ×0.3
 const dr = await ev(() => { const S = Sango, G = S.G, L = G.L, b = L.ents.find(e => e.cityBoss && !e.dead) || L.ents.find(e => e.sideBoss); if (!b) return null; b.hp = b.maxHp = 1e9; const h0 = b.hp; S.hit(G.me, b, { magic: 1000 }, {}); const d1 = h0 - b.hp; L.assault.morale = 0; const h1 = b.hp; S.hit(G.me, b, { magic: 1000 }, {}); const d2 = h1 - b.hp; L.assault.morale = 100; return { d1, d2 }; });

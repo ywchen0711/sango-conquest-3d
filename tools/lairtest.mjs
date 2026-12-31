@@ -30,7 +30,7 @@ ok(L1 && L1.gatesOk && L1.kinds.every(k => +k.split(':')[2] >= 7), 'a city map g
 ok(L1 && L1.lv.every(v => v >= L1.mlvl + 8), 'lair enemies are higher level than the city ' + JSON.stringify(L1 && { mlvl: L1.mlvl, lv: L1.lv }));
 if (!L1) { console.log('FAIL no map with both lairs'); await b.close(); process.exit(1); }
 const c1 = await ev(() => { const S = Sango, G = S.G, L = G.L, camp = L.lairs.find(a => a.kind === 'camp'); const me = G.me; me.x = camp.x + 0.5; me.y = camp.y + 0.5 + camp.r + 2.5; const g0 = G.hero.gold; G.interact(camp.chest); return { open: !!camp.chest.open, gold: G.hero.gold - g0, elites: camp.ents.filter(e => e.champion || e.unique).length, boss: (camp.ents.find(e => e.lairBoss) || {}).name }; });
-ok(!c1.open && c1.elites >= 4 && /頭目/.test(c1.boss || ''), 'camp chest is locked until cleared; camp has elites and a chief ' + JSON.stringify(c1));
+ok(!c1.open && c1.elites >= 4 && /頭目|寨主/.test(c1.boss || ''), 'camp chest is locked until cleared; camp has elites and a chief ' + JSON.stringify(c1));
 await ev(() => { const S = Sango, W3 = S.W3; W3.setAng(0.5, true); }); await wait(700); await shot('lair-camp');
 const v1 = await ev(() => { const S = Sango, G = S.G, L = G.L, cave = L.lairs.find(a => a.kind === 'cave'), inn = L.objs.find(o => o.kind === 'cavein'), out = L.objs.find(o => o.kind === 'caveout');
   const reachIn = L.reach[Math.floor(cave.inP.y) * L.w + Math.floor(cave.inP.x)]; G.interact(inn); const me = G.me; const inside = Math.hypot(me.x - cave.inP.x, me.y - cave.inP.y) < 0.6; G.interact(out); const back = Math.hypot(me.x - inn.x, me.y - inn.y) < 2; G.interact(inn);

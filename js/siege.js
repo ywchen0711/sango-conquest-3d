@@ -12,7 +12,7 @@
   var cur = null, pending = null;
   var OCC_MAX = 20, WAVES = [0, 25, 50];
   // 守城難度：每波人數、士兵與敵將強度、守將等級起點
-  Sg.HARD = { base: 8, cap: 20, hp: 2.5, dmg: 2.4, genHp: 1.3, genDmg: 1.15, lv: -2 };
+  Sg.HARD = { base: 14, cap: 32, hp: 2.5, dmg: 2.4, genHp: 1.3, genDmg: 1.15, lv: -2 };
 
   // ---- 城中設施 ----
   function spot(L, x, y, any) {
@@ -66,7 +66,8 @@
     el.style.display = 'block';
     var gl = cur.gens.filter(function (g) { return !g.dead; }).map(function (g) { return g.tag + ' ' + Math.max(1, Math.round(g.hp / g.maxHp * 100)) + '%'; }).join('、');
     var du = cur.duel ? '<div class="sgduelbar">⚔ 單挑中：擊敗 ' + cur.duel.e.tag + '（' + Math.max(1, Math.round(cur.duel.e.hp / cur.duel.e.maxHp * 100)) + '%）　剩 ' + Math.max(0, Math.ceil(Sg.DUEL_T - cur.duel.t)) + ' 秒，兩軍停手觀戰</div>' : '';
-    el.innerHTML = du + (cur.mode === 'sortie' ? '出城迎戰・' : cur.mode ? '守城戰・' : '備戰中・') + C.cityName(cur.city) + '　來犯：' + C.facName(cur.fac) + '　敵軍 ' + left + ' 人' + (waves > 0 ? '（還有 ' + waves + ' 波）' : '') +
+    var ex = Sg.barExtra ? Sg.barExtra(cur) : '';
+    el.innerHTML = du + (ex ? '<div class="sghint">' + ex + '</div>' : '') + (cur.mode === 'sortie' ? '出城迎戰・' : cur.mode ? '守城戰・' : '備戰中・') + C.cityName(cur.city) + '　來犯：' + C.facName(cur.fac) + '　敵軍 ' + left + ' 人' + (waves > 0 ? '（還有 ' + waves + ' 波）' : '') +
       (S.Fort ? '　城門 ' + gateTxt() : '') + (gl ? '<br>敵將：' + gl : '') + '<div class="occ"><i style="width:' + Math.min(100, cur.occ / OCC_MAX * 100) + '%"></i><span>城心被佔 ' + cur.occ.toFixed(0) + ' / ' + OCC_MAX + ' 秒</span></div>';
   }
   function gateTxt() {
@@ -96,7 +97,7 @@
     var c = L.center;
     if (S.Fort) { S.Fort.closeGates(L); (L.fortGates || []).forEach(function (g) { g.df = L.dist(Math.floor(g.x), Math.floor(g.y)); }); }
     cur = { city: p.city, fac: p.fac, src: src, L: L, t: 0, wave: 0, occ: 0, ents: [], dc: L.dist(Math.floor(c.x), Math.floor(c.y)) };
-    cur.mode = null; cur.choiceT = 15; cur.waves = WAVES; cur.gens = []; cur.used = {}; cur.cands = cands;
+    cur.mode = null; cur.choiceT = 9; cur.waves = WAVES; cur.gens = []; cur.used = {}; cur.cands = cands;
     var wl = S.State ? S.State.dev(p.city).wall : 0;            // 內政「築城」：城門更堅固
     if (wl) (L.fortGates || []).forEach(function (g) { if (g.mine && g.ent) { g.ent.maxHp *= 1 + wl * 0.3; g.ent.hp = g.ent.maxHp; } });
     G.msg('★ ' + C.facName(p.fac) + ' 從 ' + C.cityName(src) + ' 方向殺來！要死守城池，還是出城迎戰？', '#ffb060');
@@ -474,7 +475,7 @@
     if (L !== cur.L) return end(false, '棄城而去');
     if (!cur.mode) {
       cur.choiceT -= dt;
-      if (cur.choiceT <= 0 || (S.Auto && S.Auto.on && cur.choiceT < 13)) Sg.choose(Sg.autoMode || 'hold');
+      if (cur.choiceT <= 0 || (S.Auto && S.Auto.on && cur.choiceT < 7)) Sg.choose(Sg.autoMode || 'hold');
       cur.barT = (cur.barT || 0) - dt; if (cur.barT <= 0) { cur.barT = 0.25; bar(); }
       return;
     }
@@ -508,6 +509,8 @@
   // 測試用
   Sg._skip = function (sec) { if (cur) cur.t += sec; };
   Sg._cur = function () { return cur; };
+  Sg.inside = function (L, e) { return inside(L, e); };
+  Sg.alive = function () { return cur ? alive() : []; };
   Sg._reset = function () { choiceUI(false); duelUI(null); if (ctl) giveBack(); if (cur) { cur.ents.forEach(function (e) { e.dead = true; e.gone = 1; e.deathT = 0.01; }); if (S.Fort) S.Fort.openGates(cur.L); } cur = null; pending = null; bar(); };
   Sg._force = function (f, tgt) { pending = { city: tgt, fac: f, at: G.time }; };
 })(window.Sango);
