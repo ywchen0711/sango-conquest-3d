@@ -194,16 +194,17 @@
   // ================= 上場武將 = 召喚物 =================
   var minionKey = function (name) {
     var d = O.data(name), T = TYPE[d.type], key = 'off_' + name;
-    var caster = T.ai === 'caster';
-    S.MINIONS[key] = { name: name, sprite: T.sprite, pal: { a: d.col, b: mix(d.col, '#e0d0a0', 0.55) }, ai: T.ai, elem: T.elem, fast: T.fast,
-                       hp: 2 + d.t / 25, dmg: caster ? 0.6 + d.z / 60 : 0.7 + d.w / 45, scale: 1.12 };
+    var P = O.profile ? O.profile(name) : null, K = P ? P.K : null;          // 武將職業、等級、裝備（offprof.js）
+    var ai = K ? K.ai : T.ai, caster = ai === 'caster';
+    S.MINIONS[key] = { name: name, sprite: K ? K.sprite : T.sprite, pal: { a: d.col, b: K ? mix(K.col, '#e0d0a0', 0.3) : mix(d.col, '#e0d0a0', 0.55) }, ai: ai, elem: K ? K.elem : T.elem, fast: K ? K.fast : T.fast,
+                       hp: (2 + d.t / 25) * (P ? P.hpMul : 1), dmg: (caster ? 0.6 + d.z / 60 : 0.7 + d.w / 45) * (P ? P.dmgMul : 1), scale: 1.12 };
     return key;
   };
   var revive = {}, lastAlive = {};          // 名字 → 歸隊時間；上次檢查時還活著的武將
   var spawnGen = function (name) {
-    var me = G.me, key = minionKey(name), lv = Math.max(1, Math.round((G.hero.lvl || 1) / 4));
+    var me = G.me, key = minionKey(name), P = O.profile ? O.profile(name) : null, lv = Math.max(1, Math.round(((P ? P.lv : G.hero.lvl) || 1) / 4));
     var e = S.summon({ id: 'off', minion: key, hp: 1, dmg: 1, dur: 0 }, lv, me.x + rnd(-1, 1), me.y + rnd(-1, 1));
-    e.general = name; e.tag = name; e.def *= 1 + O.data(name).t / 100;
+    e.general = name; e.tag = name; e.def *= (1 + O.data(name).t / 100) * (P ? P.defMul : 1); if (P) { e.offCls = P.cls; e.offLv = P.lv; }
     return e;
   };
   O.spawnGen = function (name) { return spawnGen(name); };
@@ -459,7 +460,7 @@
   // ================= 武將・陣型面板（F） =================
   var card = function (n, role) {
     var d = O.data(n);
-    return '<div class="ocard"><b>' + n + '</b><small>' + TYPE[d.type].name + (role ? '・' + role : '') + '</small><span>武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '</span></div>';
+    return '<div class="ocard"><b>' + n + '</b><small>' + (O.profRec && O.has(n) ? O.CK[O.profRec(n).cls].name + '・' + O.profRec(n).lv + ' 級' : TYPE[d.type].name) + (role ? '・' + role : '') + '</small><span>武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '</span></div>';
   };
   O.html = function () {
     var h = G.hero, q = O.ensure(h), z = O.stratZ();
@@ -474,7 +475,7 @@
     var rows = q.have.map(function (n) {
       var d = O.data(n), on = q.field.indexOf(n) >= 0, st = q.strat === n, post = (q.post || {})[n], here = G.L && G.L.city && C.ensure(G.hero).own[G.L.city] === C.ensure(G.hero).fac ? G.L.city : null;
       var SS = S.State, ly = SS ? SS.loy(n) : null, vt = S.Siege && S.Siege.vet ? S.Siege.vet(n) : 0;
-      return '<tr><td><b>' + n + '</b>' + (vt ? '<small class="vet" title="守城老將：守城上陣時 +' + vt + ' 級">★' + vt + '</small>' : '') + '</td>' + (SS ? '<td class="loy' + (ly < 40 ? ' low' : '') + '">' + ly + '</td>' : '') + '<td>' + TYPE[d.type].name + '</td><td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : post ? '駐守' + C.cityName(post) : '待命') + '</td><td>' +
+      return '<tr><td><b>' + n + '</b>' + (vt ? '<small class="vet" title="守城老將：守城上陣時 +' + vt + ' 級">★' + vt + '</small>' : '') + '</td>' + (SS ? '<td class="loy' + (ly < 40 ? ' low' : '') + '">' + ly + '</td>' : '') + (O.profCells ? O.profCells(n) : '<td>' + TYPE[d.type].name + '</td>') + '<td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : post ? '駐守' + C.cityName(post) : '待命') + '</td><td>' +
         (on ? '<button data-bench="' + n + '">下場</button>' : '<button data-field="' + n + '"' + (q.field.length >= 4 ? ' disabled' : '') + '>上場</button>') +
         (st ? '<button data-unstrat="1">卸任</button>' : '<button data-strat="' + n + '">任軍師</button>') +
         (post ? '<button data-unpost="' + n + '">召回</button>' : here ? '<button data-post="' + n + '" title="留在' + C.cityName(here) + '守城">駐守此城</button>' : '') +
@@ -482,7 +483,7 @@
     }).join('');
     return '<div class="offbox"><h3>武將・陣型<button class="x" data-ox="1">✕</button></h3>' + party +
       '<h4>陣型 <small>（軍師智力 ' + z + '）</small></h4><div class="oforms">' + forms + '</div>' +
-      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th>' + (S.State ? '<th title="忠誠：太低會被挖角出走">忠</th>' : '') + '<th>兵種</th><th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' + (S.State ? S.State.bondHtml() : '') + (S.Talk ? S.Talk.panelHtml() : '') +
+      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th>' + (S.State ? '<th title="忠誠：太低會被挖角出走">忠</th>' : '') + (O.profCells ? '<th>職業</th><th>等級</th><th>裝備</th>' : '<th>兵種</th>') + '<th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' + (S.State ? S.State.bondHtml() : '') + (S.Talk ? S.Talk.panelHtml() : '') +
       '<p class="hint">隊伍最多六人：軍師一人（不上場，每隔一段時間自動放計策，智力越高能用的陣型越多）＋上場五人（主角與武將四人）。武將的強度看武力（傷害）、統率（生命與防禦），也隨主角等級成長；倒下 40 秒後歸隊。忠誠：上場、駐守、守城有功會上升，閒置在名冊會下降，太低會被其他諸侯挖角。在城裡遇到隨機事件（比武、賊寇襲村、訪賢），或攻下城池時守將投降，都能招到新武將。</p></div>';
   };
   O.toggle = function (force) {
@@ -495,6 +496,7 @@
       if (t.dataset.ox) { el.remove(); return; }
       var ds = t.dataset;
       if (ds.gift && S.State) { S.State.reward(ds.gift); O.toggle(true); return; }
+      if (ds.gear && O.gearUp) { O.gearUp(ds.gear); O.toggle(true); return; }
       if (ds.form && O.canForm(ds.form)) q.form = ds.form;
       q.post = q.post || {};
       ['field', 'strat', 'unpost'].forEach(function (k) { if (ds[k]) delete q.post[ds[k]]; });

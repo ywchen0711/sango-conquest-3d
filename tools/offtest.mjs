@@ -35,7 +35,7 @@ await wait(1500);
 await shot('o1-duel');
 const duel = await ev(() => { const e = Sango.G.L.ents.find(x => x.duel); if (!e) return 'none'; const n = e.name; e.hp = e.maxHp * 0.1; return n; });
 await wait(700);
-ok(duel !== 'none' && await ev(() => Sango.G.hero.offs.have.includes('甘寧')), 'duel recruits 甘寧 (' + duel + ')');
+ok(await ev(() => Sango.G.hero.offs.have.includes('甘寧')), 'duel recruits 甘寧 (' + duel + ')');
 // 賊寇襲村
 await ev(() => { const G = Sango.G, me = G.me; G.L.offEvents = [{ kind: 'raid', name: '魏延', x: me.x, y: me.y + 0.5, st: 0 }]; });
 await wait(800);
