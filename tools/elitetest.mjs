@@ -32,7 +32,7 @@ await shot('el-fight');
 const k1 = await ev(async () => { const S = Sango, G = S.G, L = G.L; S.Elites.recruitP = 1; const w = L.ents.find(e => e.wanderer && !e.dead); const g0 = G.hero.gold; S.hit(G.me, w, { phys: 1e12 }, {}); await new Promise(r => setTimeout(r, 1200)); return { name: w.tag, has: S.Off.has(w.tag), gold: G.hero.gold - g0, items: L.items ? L.items.length : -1 }; });
 ok(k1.has && k1.gold > 0, 'defeating a wandering general rewards gold and recruits ' + JSON.stringify(k1));
 // 我軍城池騷擾
-await ev(() => { const S = Sango; S.Conq.capture('wan'); S.Siege._reset(); S.Elites.raidP = 1; S.Elites.wanderP = 0; S.Conq.go('wan', null, true); }); await wait(1200);
+await ev(() => { const S = Sango; S.Conq.capture('wan'); S.Elites.raidP = 1; S.Elites.wanderP = 0; S.Conq.go('wan', null, true); }); await wait(1200);
 const m1 = await ev(() => { const L = Sango.G.L; return L.ents.filter(e => e.roamGen && !e.dead).map(e => e.name); });
 ok(m1.length >= 1, 'raiders may harass our own city ' + JSON.stringify(m1));
 // 國力加成：佔越多城，敵軍越強、遊擊將與來犯敵軍越多
@@ -45,8 +45,5 @@ const pw = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.he
   const html = C.mapHtml();
   return { gt: window._gt, tgt, city: L.city, ups: L.ents.filter(e => e.kind === 'mon' && !e.dead).length, p, m0, m1, n: sol.length, roam: L.ents.filter(e => e.roamGen && !e.dead).length, html: /敵軍生命 \+\d+%/.test(html) }; });
 ok(pw.p >= 8 && pw.m1.hp > 1.3 && pw.m1.dmg > 1.2 && pw.n > 3 && pw.roam >= 2 && pw.html, 'more cities -> stronger enemies, more roaming generals, shown on the map ' + JSON.stringify(pw));
-const sw = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; C.go('wan'); await new Promise(r => setTimeout(r, 400)); const foe = C.ADJ.wan.map(n => q.own[n]).find(f => f !== q.fac && f !== 'neutral') || Object.keys(C.FACTIONS).find(f => f !== q.fac && Object.values(q.own).includes(f));
-  S.Siege._force(foe, 'wan'); await new Promise(r => setTimeout(r, 1200)); S.Siege.choose('hold'); await new Promise(r => setTimeout(r, 600)); const c = S.Siege._cur(); const n = c ? c.ents.filter(e => !e.dead).length : -1; S.Siege._reset(); return { n }; });
-ok(sw.n >= 12, 'first siege wave is bigger with a large realm ' + JSON.stringify(sw));
 ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
 await b.close();

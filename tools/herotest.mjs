@@ -33,9 +33,9 @@ ok(i1.fac === 'indep' && i1.F === '沈平遠' && i1.mine.length === 1 && i1.mine
 const i2 = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; for (let i = 0; i < 6; i++) C.aiTurn(G.hero); C.toggleMap(); await new Promise(r => setTimeout(r, 500)); const lbl = document.querySelectorAll('#conqmap .city').length; document.getElementById('conqmap').remove();
   const nb = C.ADJ[C.mine(G.hero)[0]].find(k => q.own[k] !== q.fac); C.go(nb, C.mine(G.hero)[0]); await new Promise(r => setTimeout(r, 800)); const okEnter = G.L.city === nb; C.capture(nb); return { lbl, okEnter, mine: C.mine(G.hero).length, month: q.month }; });
 ok(i2.lbl === 30 && i2.okEnter && i2.mine === 2, 'independent realm plays: AI turns, map, attack and capture ' + JSON.stringify(i2));
-const i3 = await ev(async () => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; const city = C.mine(G.hero).find(k => k !== C.FACTIONS.indep.cap) || C.mine(G.hero)[0]; C.go(C.FACTIONS.indep.cap); await new Promise(r => setTimeout(r, 500));
-  const foe = Object.keys(C.FACTIONS).find(f => f !== 'indep' && Object.values(q.own).includes(f)); S.Siege._force(foe, city); await new Promise(r => setTimeout(r, 1500)); const c = S.Siege.ctl(); const r = { ctl: c && c.name, cls: G.hero.cls }; S.Siege.choose('hold'); await new Promise(r => setTimeout(r, 600)); r.foes = (S.Siege._cur() || { ents: [] }).ents.length; S.Siege._reset(); await new Promise(r => setTimeout(r, 300)); r.back = G.hero.name; return r; });
-ok(i3.foes > 0 && i3.back === '沈平遠', 'independent city defense works ' + JSON.stringify(i3));
+const i3 = await ev(() => { const S = Sango, C = S.Conq, G = S.G, q = G.hero.conq; const city = C.mine(G.hero).find(k => k !== C.FACTIONS.indep.cap) || C.mine(G.hero)[0]; const c0 = G.L.city;
+  const foe = Object.keys(C.FACTIONS).find(f => f !== 'indep' && Object.values(q.own).includes(f)); const won = S.State.simDefense(foe, city); return { won, active: S.Siege.active(), same: G.L.city === c0, back: G.hero.name, log: (q.simLog || []).length }; });
+ok(!i3.active && i3.same && i3.log >= 1 && i3.back === '沈平遠', 'independent city defense is simulated ' + JSON.stringify(i3));
 await ev(() => { Sango.G.save(); }); await page.goto('http://local.test/index.html'); await wait(1200);
 const s1 = await ev(() => [...document.querySelectorAll('.slot .info')].map(d => d.textContent).filter(t => /沈平遠|韓子昭/.test(t)));
 await shot('h-slots');

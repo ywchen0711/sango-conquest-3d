@@ -24,7 +24,7 @@ await ev(() => { const S = Sango, G = S.G; S.Conq.go('kuaiji'); S.Conq.go('chais
 await ev(() => Sango.Auto.toggle(true));
 await wait(1500); await ev(() => { const S = Sango, G = S.G, h = G.hero; while (h.inv.length < G.api.INV_MAX) h.inv.push(S.makeItem(5, 'normal', { cls: h.cls })); window._n = h.inv.length; });
 let trip = [];
-for (let k = 0; k < 14; k++) { await wait(700); trip.push(await ev(() => Sango.G.L.city)); }
+for (let k = 0; k < 30; k++) { await wait(700); trip.push(await ev(() => Sango.G.L.city)); if (k > 3 && trip.some(c => c && c !== 'chaisang') && trip[k] === 'chaisang') break; }
 await ev(() => Sango.Auto.toggle(false));
 ok(trip.some(c => c && c !== 'chaisang') && trip[trip.length - 1] === 'chaisang' && await ev(() => Sango.G.hero.inv.length < window._n - 5), 'bag full -> sell in own city -> back ' + [...new Set(trip)].join('>'));
 // 魔域的地城、天下行、死亡迷宮都已移除：叫到那裡會回到上次的城

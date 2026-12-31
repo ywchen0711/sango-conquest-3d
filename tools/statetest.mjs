@@ -17,63 +17,22 @@ const ev = (f, ...a) => page.evaluate(f, ...a);
 await page.goto('http://local.test/index.html'); await wait(800);
 await ev(() => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.lvl = 30; S.startGame(11, h); S.G.onHeroDeath = () => {}; });
 await wait(1200);
-await ev(() => { Sango.Conq.go('wan', 'xuchang', true); Sango.Conq.capture('wan'); Sango.Siege._reset(); }); await wait(400);
+await ev(() => { Sango.Conq.go('wan', 'xuchang', true); Sango.Conq.capture('wan'); Sango.Conq.go('xuchang'); }); await wait(400);
 const foe = await ev(() => { const q = Sango.G.hero.conq; return Sango.Conq.ADJ.wan.map(n => q.own[n]).find(f => f !== q.fac && f !== 'neutral') || Object.keys(Sango.Conq.FACTIONS).find(f => f !== q.fac); });
-// 駐守一名武將在宛城，回許昌召喚一隻召喚物
-const p0 = await ev(() => { const S = Sango, G = S.G, o = S.Off.ensure(G.hero); o.post = o.post || {}; const n = o.have.find(x => x !== o.strat) || o.have[0]; o.post[n] = 'wan'; o.field = o.field.filter(x => x !== n); S.Conq.go('xuchang'); return n; });
-await wait(400);
-await ev(() => { const S = Sango, G = S.G, k = Object.keys(S.MINIONS).find(k => !/^off_|city_/.test(k)); const e = S.summon({ id: 'pet', minion: k, hp: 1, dmg: 1, dur: 0 }, 1, G.me.x + 1, G.me.y); e.petTest = 1; window._real = G.hero; });
-await ev(() => { Sango.Siege.duelP = 1; }); await ev(f => Sango.Siege._force(f, 'wan'), foe); await wait(1200);
-const a1 = await ev(() => { const S = Sango, G = S.G, c = S.Siege.ctl(), L = G.L; return { ctl: c && c.name, pets: c && c.pets.length, petHere: L.ents.some(e => e.petTest), defs: [...document.querySelectorAll('#sgchoice .sgdef button')].map(b => b.dataset.d), guard: L.ents.filter(e => e.post && !e.dead).map(e => e.general) }; });
-ok(a1.pets === 1 && !a1.petHere, 'hero pet is put away during the defense ' + JSON.stringify(a1));
-ok(a1.defs.length >= 2 && a1.defs.includes(p0), 'choice dialog lists defenders to pick from ' + JSON.stringify(a1.defs));
-const other = a1.defs.find(n => n !== a1.ctl);
-await ev(n => document.querySelector('#sgchoice [data-d="' + n + '"]').click(), other); await wait(500);
-const a2 = await ev(() => { const S = Sango, G = S.G, c = S.Siege.ctl(), L = G.L; return { ctl: c && c.name, hero: G.hero.name, lv: G.hero.lvl, on: (document.querySelector('#sgchoice .sgdef .on') || {}).dataset, guard: L.ents.filter(e => e.post && !e.dead).map(e => e.general), pets: c.pets.length }; });
-ok(a2.ctl === other && a2.hero === other && a2.pets === 1, 'picking another defender switches control ' + JSON.stringify(a2));
-ok(a2.ctl === p0 || a2.guard.includes(p0), 'posted general stands guard when not the defender ' + JSON.stringify(a2.guard));
-await shot('st-choice');
-// 單挑
-await ev(() => { const G = Sango.G; window._hpi = setInterval(() => { if (G.me.hp < G.me.maxHp * .5) G.me.hp = G.me.maxHp; }, 100); });
-await ev(() => Sango.Siege.choose('hold')); await wait(300);
-await ev(() => Sango.Siege._skip(51)); await wait(4500);
-const d1 = await ev(() => ({ ui: !!document.getElementById('sgduel'), q: !!Sango.Siege._cur().duelQ }));
-ok(d1.ui && d1.q, 'enemy main general challenges to a duel ' + JSON.stringify(d1));
-await shot('st-duel-ask');
-await ev(() => document.querySelector('#sgduel [data-u="1"]').click()); await wait(600);
-const d2 = await ev(() => { const S = Sango, cu = S.Siege._cur(), L = S.G.L, D = cu.duel; return { duel: !!D, d: D && +Math.hypot(D.e.x - S.G.me.x, D.e.y - S.G.me.y).toFixed(1), stunned: cu.ents.filter(e => !e.dead && e !== (D && D.e)).filter(e => e.has('stun')).length, foes: cu.ents.filter(e => !e.dead).length - 1 }; });
-ok(d2.duel && d2.d < 5 && d2.stunned >= d2.foes - 1, 'duel: general comes close, both armies hold ' + JSON.stringify(d2));
-await shot('st-duel');
-await ev(() => { const S = Sango, D = S.Siege._cur().duel; S.hit(S.G.me, D.e, { phys: 1e12 }, {}); }); await wait(800);
-const d3 = await ev(() => { const cu = Sango.Siege._cur(); return { won: cu && cu.duelWon, duel: cu && !!cu.duel, fear: cu ? cu.ents.filter(e => !e.dead && e.fearT > 0).length : -1 }; });
-ok(d3.won && !d3.duel && d3.fear > 0, 'winning the duel breaks enemy morale ' + JSON.stringify(d3));
-await ev(() => { const S = Sango, cu = S.Siege._cur(); cu.ents.forEach(e => { if (!e.dead) S.hit(S.G.me, e, { phys: 1e12 }, {}); }); }); await wait(1500);
-await ev(() => { const S = Sango, cu = S.Siege._cur(); if (cu) cu.ents.forEach(e => { if (!e.dead) S.hit(S.G.me, e, { phys: 1e12 }, {}); }); }); await wait(4000);
-const v1 = await ev(n => { const S = Sango, G = S.G; return { active: S.Siege.active(), back: G.hero === window._real, vet: S.Siege.vet(n), pet: G.L.ents.some(e => e.petTest && !e.dead), city: G.L.city }; }, other);
-ok(!v1.active && v1.back && v1.vet === 2, 'win: defender becomes a veteran (+1, +1 for the duel) ' + JSON.stringify(v1));
-ok(v1.pet && v1.city === 'xuchang', 'hero pet comes back after the defense ' + JSON.stringify(v1));
-await ev(() => clearInterval(window._hpi));
-// 內政
-const s1 = await ev(() => { const S = Sango, G = S.G, St = S.State; G.hero.gold = 5000; const g0 = G.hero.gold; St.build('wan', 'wall'); St.build('wan', 'troop'); St.build('wan', 'farm'); return { d: St.dev('wan'), paid: g0 - G.hero.gold, mil: St.militia('wan'), inc: St.income(), enemy: St.build(Object.keys(S.Conq.CITIES).find(k => G.hero.conq.own[k] !== G.hero.conq.fac), 'farm') }; });
-ok(s1.d.wall === 1 && s1.d.troop === 1 && s1.d.farm === 1 && s1.paid === 750 && s1.mil >= 2 && !s1.enemy, 'domestic: build wall/troop/farm in own city only ' + JSON.stringify(s1));
-await ev(f => Sango.Siege._force(f, 'wan'), foe); await wait(1200);
-const s2 = await ev(() => { const S = Sango, L = S.G.L, gate = (L.fortGates || []).find(g => g.mine && g.ent); S.Siege.choose('hold'); return { mil: L.ents.filter(e => e.militia && !e.dead).length, gate: gate && Math.round(gate.ent.maxHp), txt: (document.getElementById('sgchoice') || {}).textContent }; });
-await wait(300);
-const s2b = await ev(() => Sango.G.L.ents.filter(e => e.militia && !e.dead).length);
-ok(s2b >= 2, 'troop level adds militia in the defense ' + JSON.stringify({ s2b, gate: s2.gate }));
-await ev(() => Sango.Siege._reset()); await wait(300);
-const s3 = await ev(() => Sango.G.L.ents.filter(e => e.militia && !e.dead).length);
-ok(s3 === 0, 'militia leaves after the defense ' + s3);
-// 情報
-const i1 = await ev(() => { const S = Sango, C = S.Conq, St = S.State, q = S.G.hero.conq; const far = Object.keys(C.CITIES).filter(k => q.own[k] !== q.fac && !St.known(k)); const k = far[0]; const tip0 = C.cityTip(k); S.G.hero.gold = 5000; St.scout(k); return { n: far.length, tip0, known: St.known(k), tip1: C.cityTip(k), adj: C.ADJ.wan.every(n => St.known(n)) }; });
-ok(i1.n > 3 && /情報不明/.test(i1.tip0) && i1.known && /守將/.test(i1.tip1) && i1.adj, 'intel: far cities hidden until scouted, neighbours visible ' + JSON.stringify(i1));
-// 外交
-const g1 = await ev(f => { const S = Sango, C = S.Conq, St = S.State, q = S.G.hero.conq; S.G.hero.gold = 5000; const r = St.rel(f); const f0 = r.fav; St.gift(f); const up = r.fav - f0; const p0 = St.pact(f); r.fav = 80; St.ally(f);
-  let hooks = 0; const h0 = C.siegeHook; const res = C.siegeHook(f, 'wan'); return { up, p0, st: St.status(f), atk: C.atkOk(f, q.fac), res, hooks, pend: !!S.Siege.pending() }; }, foe);
-ok(g1.up > 0 && !g1.p0 && g1.st === 'ally' && !g1.atk && g1.res === true && !g1.pend, 'diplomacy: gift, pact needs favour, alliance stops attacks ' + JSON.stringify(g1));
-const g2 = await ev(f => { const S = Sango, C = S.Conq, St = S.State, q = S.G.hero.conq; const k = Object.keys(q.own).find(k => q.own[k] === f); const L0 = S.G.L; C.go(k); const stay = S.G.L === L0, st1 = St.status(f); C.go(k); return { stay, st1, st2: St.status(f), fav: St.rel(f).fav, city: S.G.L.city === k }; }, foe);
-ok(g2.stay && g2.st1 === 'ally' && g2.st2 === 'war' && g2.fav === 0 && g2.city, 'attacking an ally warns first, then breaks the pact ' + JSON.stringify(g2));
-await ev(() => { Sango.Siege._reset(); Sango.Conq.go('xuchang'); }); await wait(400);
+// 敵軍來攻：電腦模擬，不跳畫面、不開守城戰
+const s1 = await ev((f) => { const S = Sango, G = S.G, C = S.Conq, St = S.State, q = G.hero.conq, o = S.Off.ensure(G.hero);
+  o.post = {}; const city0 = G.L.city; const D0 = St.defPow('wan');
+  const n = o.have.find(x => x !== o.strat) || o.have[0]; o.post[n] = 'wan'; const D1 = St.defPow('wan');
+  const held = St.simDefense(f, 'wan', 0.01); const ownA = q.own.wan;
+  const lost = St.simDefense(f, 'wan', 0.999); const ownB = q.own.wan;
+  q.own.wan = q.fac; const viaHook = C.siegeHook(f, 'wan');
+  const cap = St.simDefense(f, C.FACTIONS[q.fac].cap, 0.999); const here = St.simDefense(f, G.L.city, 0.999);
+  return { D0, D1, held, ownA: ownA === q.fac, lost: !lost, ownB: ownB === f, viaHook, active: S.Siege.active(), pend: !!S.Siege.pending(), city: G.L.city === city0, cap, here, log: (q.simLog || []).length }; }, foe);
+ok(s1.D1 > s1.D0 && s1.held && s1.ownA && s1.lost && s1.ownB, 'defense is simulated from power; garrison raises it ' + JSON.stringify(s1));
+ok(s1.viaHook === true && !s1.active && !s1.pend && s1.city, 'AI attack never starts a siege battle or moves the screen ' + JSON.stringify(s1));
+ok(s1.cap && s1.here && s1.log >= 4, 'capital and current city are never lost; battle log kept ' + JSON.stringify(s1));
+const s2 = await ev(() => { const S = Sango, G = S.G, C = S.Conq, q = G.hero.conq, c0 = G.L.city; let pend = 0; for (let i = 0; i < 30; i++) { C.aiTurn(G.hero); if (S.Siege.pending() || S.Siege.active()) pend++; } return { pend, city: G.L.city === c0, month: q.month }; });
+ok(!s2.pend && s2.city, '30 AI months: no siege battles, no screen jumps ' + JSON.stringify(s2));
 // 忠誠、羈絆、稅收
 const l1 = await ev(() => { const S = Sango, G = S.G, St = S.State, o = S.Off.ensure(G.hero); ['關羽', '張飛', '典韋'].forEach(n => { if (o.have.indexOf(n) < 0) o.have.push(n); }); o.field = ['關羽', '張飛']; o.post = {};
   const b0 = St.bonds().map(x => x.b.name); const dm = S.Off.bonus().dmgPct; St.setLoy('典韋', 10); G.hero.gold = 1000; const g0 = G.hero.gold; let left = 0; for (let i = 0; i < 40 && o.have.indexOf('典韋') >= 0; i++) St._monthly(); left = o.have.indexOf('典韋') < 0;
@@ -81,16 +40,16 @@ const l1 = await ev(() => { const S = Sango, G = S.G, St = S.State, o = S.Off.en
 ok(l1.b0.includes('桃園結義') && l1.b0.includes('五虎上將') && l1.dm >= 16, 'bonds: 關羽+張飛 activate bonds with a damage bonus ' + JSON.stringify(l1));
 ok(l1.left && l1.loyG === 62 && l1.gold === 900, 'loyalty: disloyal idle general leaves, reward raises loyalty ' + JSON.stringify(l1));
 const t1 = await ev(() => { const S = Sango, G = S.G, g0 = G.hero.gold; S.State._monthly(); return G.hero.gold - g0; });
-ok(t1 >= 60, 'monthly tax income ' + t1);
-// 地圖面板與武將面板
+ok(t1 >= 20, 'monthly tax income ' + t1);
+// 地圖面板：沒有內政、外交、細作
 await ev(() => Sango.Conq.toggleMap()); await wait(600);
-const m1 = await ev(() => ({ unk: document.querySelectorAll('#conqmap .c3.unk, #conqmap .rmb.unk').length, dpl: !!document.querySelector('#conqmap .dplist') }));
-await ev(() => document.querySelector('#conqmap [data-city="wan"]').click()); await wait(300);
-const m2 = await ev(() => { const p = document.getElementById('citypanel'); return { p: !!p, devs: p ? p.querySelectorAll('[data-dev]').length : 0, txt: p && p.textContent.slice(0, 40) }; });
+const m1 = await ev(() => ({ unk: document.querySelectorAll('#conqmap .c3.unk, #conqmap .rmb.unk').length }));
+await ev(() => { const q = Sango.G.hero.conq; const k = Object.keys(q.own).find(k => q.own[k] === q.fac); document.querySelector('#conqmap [data-city="' + k + '"]').click(); }); await wait(300);
+const m2 = await ev(() => { const p = document.getElementById('citypanel'); return { p: !!p, go: !!(p && p.querySelector('[data-go]')), devs: p ? p.querySelectorAll('[data-dev]').length : 0, txt: p && p.textContent.slice(0, 60) }; });
 await shot('st-map-own');
-await ev(() => { const S = Sango, q = S.G.hero.conq, k = Object.keys(q.own).find(k => q.own[k] !== q.fac && q.own[k] !== 'neutral' && !S.State.known(k)) || Object.keys(q.own).find(k => q.own[k] !== q.fac && q.own[k] !== 'neutral'); document.querySelector('#conqmap [data-city="' + k + '"]').click(); }); await wait(300);
-const m3 = await ev(() => { const p = document.getElementById('citypanel'); return { gift: !!(p && p.querySelector('[data-gift]')), scout: !!(p && p.querySelector('[data-scout]')), still: !!document.getElementById('conqmap') }; });
-ok(m1.unk > 0 && m1.dpl && m2.p && m2.devs === 3 && m3.gift && m3.still, 'map: hidden cities marked, city panels for domestic and diplomacy ' + JSON.stringify({ m1, m2, m3 }));
+await ev(() => { const S = Sango, q = S.G.hero.conq, k = Object.keys(q.own).find(k => q.own[k] !== q.fac && q.own[k] !== 'neutral'); document.querySelector('#conqmap [data-city="' + k + '"]').click(); }); await wait(300);
+const m3 = await ev(() => { const p = document.getElementById('citypanel'); return { gift: !!(p && p.querySelector('[data-gift],[data-pact],[data-ally],[data-scout]')), txt: p && p.textContent.slice(0, 60), still: !!document.getElementById('conqmap') }; });
+ok(!m1.unk && m2.p && m2.go && !m2.devs && !m3.gift && m3.still && /守將/.test(m3.txt), 'map: no hidden cities, panels without domestic/diplomacy ' + JSON.stringify({ m1, m2, m3 }));
 await shot('st-map-foe');
 await ev(() => { document.getElementById('conqmap').remove(); Sango.Off.toggle(); }); await wait(300);
 const o1 = await ev(() => { const el = document.getElementById('offpanel'); return { loy: el.innerHTML.includes('>忠<'), bond: el.querySelectorAll('.bond').length, gift: el.querySelectorAll('[data-gift]').length }; });
