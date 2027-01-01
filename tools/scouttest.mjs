@@ -46,5 +46,11 @@ await page.keyboard.press('Escape'); await wait(200);
 ok(await ev(() => document.getElementById('scinsp').hidden && !document.getElementById('scout').hidden), 'Esc closes the inspect window first');
 await page.keyboard.press('j'); await wait(200);
 ok(await ev(() => document.getElementById('scout').hidden), 'J closes');
+// 實戰量測：主角打人、被打都會記下來，估算改用實戰數字
+const m = await ev(async () => { const S = Sango, G = S.G, me = G.me, foe = G.L.ents.find(e => e.kind === 'mon' && !e.dead && e.side !== 0 && !e.fort);
+  for (let i = 0; i < 4; i++) { S.hit(me, foe, { phys: 20 }, {}); foe.hp = foe.maxHp; S.G.time = (S.G.time || 0) + 1.01; }
+  const hp0 = me.hp; for (let i = 0; i < 6; i++) { S.hit(foe, me, { phys: 30 }, { melee: 1 }); me.hp = me.maxHp; }
+  return { dps: S.Scout.heroDps(), taken: S.Scout.taken('phys', foe.lvl) }; });
+ok(m.dps.real >= 3 && m.taken.real >= 5, 'scout uses measured combat numbers ' + JSON.stringify(m));
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 await b.close();
