@@ -29,15 +29,15 @@ const f2 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, L = G.L;
 ok(f2.targets === 0 || f2.states.some(s => /剿山寨|戰鬥|追擊/.test(s)), 'farm mode hunts camps and wild generals once the map is open ' + JSON.stringify(f2));
 // 沒事做了：換到別座我方城池
 const f3 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, C = S.Conq, q = C.ensure(G.hero), L0 = G.L, c0 = L0.city;
-  L0.seen.fill(1); A.ft = null; L0.ents.forEach(e => { if (e.kind === 'mon' && !e.fort && e.side !== 0) { e.dead = true; e.deathT = 0.01; } }); L0.spawns = []; L0._sp0 = [];
+  L0.seen.fill(1); A.ft = null; L0.ents.forEach(e => { if (e.kind === 'mon' && !e.fort && e.side !== 0) { e.dead = true; e.deathT = 0.01; } }); L0.spawns = []; L0._sp0 = []; await new Promise(r => setTimeout(r, 300)); L0.items.length = 0; G.pending = null;
   A.toggle(true); A.postFog = 200; const st = new Set(); let moved = null;
   for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); st.add(A.state); if (G.L.city !== c0) { moved = G.L.city; break; } }
   A.toggle(false); return { c0, moved, mine: moved ? q.own[moved] === q.fac : null, states: [...st].slice(0, 8), fogDone: !!(q.fogDone || {})[c0] }; });
 ok(f3.moved && f3.mine && f3.fogDone, 'farm mode teleports to another own city when this one is done ' + JSON.stringify(f3));
 // 不在原地繞：20 秒沒移動也沒經驗 → 放棄目標
 const f4 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, me = G.me; A.toggle(true); await new Promise(r => setTimeout(r, 600));
-  const sp = me.speed; me.speed = 0; const msgs = []; const m0 = G.msg; G.msg = (t, c) => { msgs.push(t); return m0(t, c); };
-  if (A.wd) A.wd.t = 19.5; await new Promise(r => setTimeout(r, 2500)); me.speed = sp; G.msg = m0; A.toggle(false);
+  const fx = me.x, fy = me.y, hold = setInterval(() => { me.x = fx; me.y = fy; }, 16); const msgs = []; const m0 = G.msg; G.msg = (t, c) => { msgs.push(t); return m0(t, c); };
+  if (A.wd) { A.wd.x = fx; A.wd.y = fy; A.wd.t = 19.5; } await new Promise(r => setTimeout(r, 2500)); clearInterval(hold); G.msg = m0; A.toggle(false);
   return { stuckMsg: msgs.some(t => /卡住了/.test(t)), n: A.wd ? A.wd.n : null }; });
 ok(f4.stuckMsg, 'farm mode gives up a target instead of circling in place ' + JSON.stringify(f4));
 // 直接攻打敵城：在自己的城（四周都是自己的城也一樣）會往敵城走，不會因為等級差退回
