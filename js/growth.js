@@ -11,7 +11,8 @@
   'use strict';
   var G = S.G, E = S.Elites, O = S.Off;
   if (!E || !E.mirror) return;
-  var GR = S.Growth = { on: true, T: { lord: 30, star: 18 }, HIT: { lord: 0.11, star: 0.09 }, SKILL: 2, PARTY: 1.5 };
+  var GR = S.Growth = { on: !(S.GenStat && S.GenStat.on),   // 武將共用同一套公式後就不用另外成長（強度只看等級、巔峰、裝備）
+     T: { lord: 30, star: 18 }, HIT: { lord: 0.11, star: 0.09 }, SKILL: 2, PARTY: 1.5 };
 
   // 基準主角：同等級、同配點、同技能，全身白裝（每升一級或配點改變才重算）
   var cache = { k: null, v: null };

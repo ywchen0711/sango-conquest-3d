@@ -110,11 +110,14 @@
     if (p.auto) autoAlloc(p, name);
     return p;
   }
+  // 職業：隨機，但看能力挑合適的——智力明顯比武力高的走法術系，其他走近戰／弓弩
+  var CASTERS = KEYS.filter(function (k) { return CK[k].ai === 'caster'; }), FIGHTERS = KEYS.filter(function (k) { return CK[k].ai !== 'caster'; });
+  function pickCls(name, hs) { var d = O.data(name), list = (d.z || 0) > (d.w || 0) + 10 ? CASTERS : FIGHTERS; return list[hs % list.length]; }
   // same：開局自帶的武將跟主角同級；之後招到的差一點
   O.profRec = function (name, same) {
     var q = store(), p = q.prof[name];
     if (!p) {
-      var cls = KEYS[hash(name + '|' + q.pseed) % KEYS.length], lv = Math.max(1, heroLv() - (same ? 0 : Math.floor(Math.random() * 4)));
+      var cls = pickCls(name, hash(name + '|' + q.pseed)), lv = Math.max(1, heroLv() - (same ? 0 : Math.floor(Math.random() * 4)));
       p = q.prof[name] = { cls: cls, lv: lv, xp: 0, eq: {}, sk: {}, auto: true };
       ['weapon', 'armor', 'amulet'].forEach(function (s) { p.eq[s] = makeGear(s, lv, cls); });
     }
@@ -134,7 +137,7 @@
     // 敵方（或在野）武將：用名字算出固定的職業、裝備品質與技能，等級跟主角一樣
     var q = store(), lv = heroLv(), k = name + '|' + lv, c = foeCache[k];
     if (!c) {
-      var hs = hash(name + '|' + q.pseed), cls = KEYS[hs % KEYS.length], eq = {};
+      var hs = hash(name + '|' + q.pseed), cls = pickCls(name, hs), eq = {};
       ['weapon', 'armor', 'amulet', 'helm', 'gloves'].forEach(function (s, i) { var r = ((hs >>> (i * 5)) % 100) / 100; eq[s] = { q: r < 0.4 ? 'normal' : r < 0.8 ? 'magic' : r < 0.97 ? 'rare' : 'unique', ilvl: lv, slot: s }; });
       var fp = { cls: cls, lv: lv, sk: {} }; autoAlloc(fp, name);
       c = foeCache[k] = calc(cls, lv, eq, fp.sk);
@@ -232,7 +235,7 @@
   function detHtml() {
     var n = DET.name, p = O.profRec(n), P = calc(p.cls, p.lv, p.eq, p.sk), pts = O.genPts(n), C = S.CLASSES[p.cls], d = O.data(n);
     var s = '<div class="odbox"><h3>' + n + ' <small>' + CK[p.cls].name + '・' + p.lv + ' 級・經驗 ' + p.xp + ' / ' + S.xpNeed(p.lv) + '</small><button class="x" data-dx="1">✕</button></h3>';
-    s += '<p class="odsum">武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '　｜　攻擊 ×' + P.dmgMul.toFixed(2) + '（裝備 +' + Math.round(P.add.dmg * 100) + '%、技能 +' + Math.round(P.ks.dmg * 100) + '%）　生命 ×' + P.hpMul.toFixed(2) + '（裝備 +' + Math.round(P.add.hp * 100) + '%、技能 +' + Math.round(P.ks.hp * 100) + '%）　防禦 ×' + P.defMul.toFixed(2) + '</p>';
+    if (!(S.GenStat && S.GenStat.on)) s += '<p class="odsum">武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '　｜　攻擊 ×' + P.dmgMul.toFixed(2) + '（裝備 +' + Math.round(P.add.dmg * 100) + '%、技能 +' + Math.round(P.ks.dmg * 100) + '%）　生命 ×' + P.hpMul.toFixed(2) + '（裝備 +' + Math.round(P.add.hp * 100) + '%、技能 +' + Math.round(P.ks.hp * 100) + '%）　防禦 ×' + P.defMul.toFixed(2) + '</p>';
     if (S.GenStat && S.GenStat.sheet) { var sh = S.GenStat.sheet(n); if (sh) { var X = S.GenStat.ratio(n), cap = S.GenStat.CAP; s += '<p class="odsum">能力（跟主角同一套公式）：武力 ' + sh.w + '　智力 ' + sh.z + '　體力 ' + sh.v + '　統率 ' + sh.t + '　→　生命 ' + sh.life + '　傷害 ' + sh.st.wmin + '–' + sh.st.wmax + '　攻速 ' + sh.st.aps.toFixed(2) + '　防禦 ' + sh.def + '　致命一擊 ' + Math.round(sh.crit) + '%　格擋 ' + Math.round(Math.min(cap.block, sh.block)) + '%　閃避 ' + Math.round(Math.min(cap.dodge, sh.dodge)) + '%　抗性 火 ' + Math.round(sh.res.fire) + '／冰 ' + Math.round(sh.res.cold) + '／雷 ' + Math.round(sh.res.light) + '／毒 ' + Math.round(sh.res.poison) + (sh.leech ? '　吸血 ' + Math.round(sh.leech) + '%' : '') + '　｜　比同級標準武將：生命 ×' + X.hp.toFixed(2) + '、傷害 ×' + X.dmg.toFixed(2) + '</p>'; } }
     // 裝備
     s += '<h4>裝備 <small>點部位可以從背包換裝</small></h4><div class="odeq">';

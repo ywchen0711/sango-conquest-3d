@@ -35,6 +35,15 @@ ok(g3.blk === 0 && g3.dg === 0 && g3.critDmg >= g3.normal * 1.8, 'generals block
 const g4 = await ev(async () => { const S = Sango, G = S.G, C = S.Conq, q = C.ensure(G.hero); S.Elites.wanderP = 0; const tgt = C.ADJ[G.L.city].find(n => q.own[n] !== q.fac); C.go(tgt, G.L.city, true); await new Promise(r => setTimeout(r, 2000));
   const f = G.L.ents.filter(e => e.kind === 'mon' && !e.dead && e.tag && e.gst && !e.ancient); return { n: f.length, ex: f.slice(0, 3).map(e => ({ name: e.name, crit: Math.round(e.gst.crit), block: Math.round(e.gst.block), def: Math.round(e.def) })) }; });
 ok(g4.n >= 1, 'enemy generals also fight with a stat sheet ' + JSON.stringify(g4));
+// 兩個一樣強的武將互打大約 12 下；等級高一截就明顯強
+const g6 = await ev(() => { const S = Sango, GS = S.GenStat, out = {}; for (const lv of [10, 40, 70, 99]) { const R = GS.ref(lv), bd = GS.Bd(lv), red = 1 - Math.min(0.75, R.def / (R.def + 40 + lv * 12)); const hp = GS.HITS * bd * red, hit = bd * red; out[lv] = +(hp / hit).toFixed(1); }
+  const n = S.Off.ensure(S.G.hero).have[0]; const a = GS.calc(n, 40), b = GS.calc(n, 60); const hitsAonB = b.hp / (a.dmg * (1 - Math.min(0.75, b.def / (b.def + 40 + 40 * 12)))), hitsBonA = a.hp / (b.dmg * (1 - Math.min(0.75, a.def / (a.def + 40 + 60 * 12))));
+  return { equalHits: out, lv40vs60: { needA: Math.round(hitsAonB), needB: Math.round(hitsBonA) }, growthOn: S.Growth.on }; });
+ok(Object.values(g6.equalHits).every(h => h >= 10 && h <= 14) && g6.lv40vs60.needA > g6.lv40vs60.needB * 2 && !g6.growthOn, 'equal generals need ~12 hits; level gap matters; no extra growth multipliers ' + JSON.stringify(g6));
+// 能力有明顯差別：同等級、同樣白裝，關羽遠強於孫乾
+const g7 = await ev(() => { const S = Sango, GS = S.GenStat; GS.whiteFoes = true; GS._c = {}; const a = GS.calc('關羽', 60), b = GS.calc('孫乾', 60); GS.whiteFoes = false; GS._c = {};
+  return { guan: [+a.X.hp.toFixed(2), +a.X.dmg.toFixed(2)], sun: [+b.X.hp.toFixed(2), +b.X.dmg.toFixed(2)], ratio: +((a.hp * a.dmg) / (b.hp * b.dmg)).toFixed(1) }; });
+ok(g7.ratio >= 2.5, 'abilities make a clear difference (same level, same gear) ' + JSON.stringify(g7));
 await ev(() => { const S = Sango, O = S.Off; O.openDetail(O.ensure(S.G.hero).have[0]); }); await wait(300);
 const g5 = await ev(() => [...document.querySelectorAll('#offdetail .odsum')].map(e => e.textContent).join(' '));
 ok(/體力/.test(g5) && /格擋/.test(g5) && /致命一擊/.test(g5), 'detail page shows the stat sheet ' + g5.slice(0, 160));

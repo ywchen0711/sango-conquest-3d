@@ -20,6 +20,8 @@ const one = async lv => { await ev((lv) => { const S = Sango; const h = S.newHer
     const R = S.Growth.ref(); const lord = G.L.ents.find(e => e.cityBoss && !e.dead); const stars = G.L.ents.filter(e => e._grow === 'star' && !e.dead);
     return { lord: lord && lord.name, grow: lord && lord._grow, ttk: lord ? +(lord.maxHp / R.dps).toFixed(1) : 0, hitPct: lord ? +(lord.dmg / R.life * 100).toFixed(1) : 0, stars: stars.length }; }); };
 const a = await one(10), c = await one(60), d = await one(95);
+const off = await ev(() => !Sango.Growth.on);
+if (off) { ok(!c.grow && !d.grow, 'growth multipliers are off (all generals use the shared formula) ' + JSON.stringify({ c, d })); ok(!errs.length, 'no page errors'); await b.close(); process.exit(process.exitCode || 0); }
 console.log(JSON.stringify({ a, c, d }));
 ok(!a.grow, 'growth is off in the early game (lv10) ' + JSON.stringify(a));
 ok(c.grow === 'lord' && c.ttk >= 25 && /【成長】/.test(c.lord), 'city lord grows with the hero at lv60 ' + JSON.stringify(c));

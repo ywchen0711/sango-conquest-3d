@@ -1,7 +1,8 @@
 /*
  * 武將與主角用同一套攻防公式（積木版）
  *   武將的能力：武力、智力、體力、統率（三國志傳統四項；體力依武將固定算出）
- *   每一級跟主角一樣有 5 點屬性，按武將的能力比例分配：
+ *   能力就是天生屬性（像主角的職業屬性）：武力×2 → 主屬性、智力×2 → 精力、體力×4 → 體力；每級 5 點大家一樣分
+ *   （舊說明）每一級跟主角一樣有 5 點屬性：
  *     武力 → 主屬性（力量或敏捷，看職業）　智力 → 精力　體力 → 體力
  *   統率 → 防禦 +0.8%／點、格擋 +（統率−40）÷5 %、所有抗性 +統率÷4
  *   再加上他身上的裝備（詞綴全部算：致命一擊、格擋、抗性、吸血……）與學到的被動技能，
@@ -13,7 +14,7 @@
   'use strict';
   var G = S.G, O = S.Off;
   if (!O || !O.profile) return;
-  var GS = S.GenStat = { HPK: 1.45, DMK: 1.4, on: true };
+  var GS = S.GenStat = { DMK: 1.4, HITS: 12, on: true, TAL: { dmg: 0.015, hp: 0.01, lead: 0.005 } };
 
   function hash(s) { var n = 2166136261; for (var i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619) >>> 0; return n; }
   // 體力：武將資料裡沒有，依武力、統率與名字固定算出（30～99）
@@ -21,39 +22,59 @@
 
   // 敵方（沒收服的）武將的固定裝備
   var foeEq = {};
-  function fakeEq(name, cls, lv, P) {
-    var k = name + '|' + lv; if (foeEq[k]) return foeEq[k];
-    var r0 = Math.random, seed = (hash('eq:' + name) % 2147483646) + 1, eq = {};
+  // 同職業、同部位、同品質、同等級 → 同一件（武器種類固定），標準武將也用這套
+  var kitC = {}, pieceC = {};
+  function kit(cls, lv, qOf) {                // 每一件依（職業、部位、品質、等級）快取：同樣條件一定是同一件
+    var eq = {};
+    S.SLOT_KEYS.forEach(function (sl) { var q = qOf(sl), k = cls + ':' + sl + ':' + q + ':' + lv; if (!(k in pieceC)) pieceC[k] = piece(cls, lv, sl, q); if (pieceC[k]) eq[sl] = pieceC[k]; });
+    return eq;
+  }
+  function piece(cls, lv, sl, q) {
+    var r0 = Math.random, seed = (hash('kit:' + cls + ':' + sl + ':' + q) % 2147483646) + 1, it = null;
     Math.random = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    try {
-      S.SLOT_KEYS.forEach(function (sl) {
-        var q = P && P.eq && P.eq[sl] ? P.eq[sl].q : (Math.random() < 0.5 ? 'normal' : 'magic');
-        try { var it = S.makeItem(lv, q, { slot: sl, cls: cls }); if (it && it.slot) eq[sl] = it; } catch (e) {}
-      });
-    } finally { Math.random = r0; }
+    try { it = S.makeItem(lv, q, { slot: sl, cls: cls }); if (!it || !it.slot) it = null; } catch (e) { it = null; } finally { Math.random = r0; }
+    return it;
+  }
+  GS.kit = kit;
+  function fakeEq(name, cls, lv, P) {
+    var k = name + '|' + lv + (GS.whiteFoes ? 'w' : ''); if (foeEq[k]) return foeEq[k];
+    var eq = kit(cls, lv, function (sl) { return GS.whiteFoes ? 'normal' : P && P.eq && P.eq[sl] ? P.eq[sl].q : 'normal'; });
     var ks = Object.keys(foeEq); if (ks.length > 400) delete foeEq[ks[0]];
     return (foeEq[k] = eq);
   }
+  // 屬性：能力當「天生屬性」（像主角的職業屬性）——武力×2 進主屬性（另一個 ×0.6）、體力×4 進體力、智力×2 進精力；
+  //       每級 5 點大家一樣分：主屬性 40%、體力 40%、精力 20%。所以武力 100 的武將，天生就比武力 30 的多 140 點主屬性（傷害多 140%）
+  GS.attrs = function (lv, dexMain, w, z, v) {
+    var pool = (lv - 1) * 5, main = 2 * w + pool * 0.4, other = 0.6 * w, vit = 4 * v + pool * 0.4, ene = 2 * z + pool * 0.2;
+    return [Math.round(dexMain ? other : main), Math.round(dexMain ? main : other), Math.round(vit), Math.round(ene)];
+  };
   // 算一名武將的能力表
   GS.sheet = function (name, lvOverride) {
     if (!G.hero || !name) return null;
     var P = O.profile(name); if (!P) return null;
     var d = O.data(name), cls = P.cls, lv = Math.max(1, Math.min(99, lvOverride || P.lv || G.hero.lvl)), own = O.has(name);
-    var key = [name, lv, own ? JSON.stringify(P.eq ? Object.keys(P.eq).map(function (s) { return P.eq[s] ? P.eq[s].id || P.eq[s].q : 0; }) : 0) + ptsOf(P.sk) : 'foe', G.hero.diff || 0].join('|');
+    var key = [name, lv, GS.whiteFoes ? 'w' : '', (G.hero.para && G.hero.para.lvl) || 0, own ? JSON.stringify(P.eq ? Object.keys(P.eq).map(function (s) { return P.eq[s] ? P.eq[s].id || P.eq[s].q : 0; }) : 0) + ptsOf(P.sk) : 'foe', G.hero.diff || 0].join('|');
     var c = GS._c[name]; if (c && c.key === key) return c.v;
     var h = S.newHero(cls, name); h.lvl = lv; h.diff = G.hero.diff || 0;
     var CL = S.CLASSES[cls], dexMain = CL.main === 'dex', w = d.w || 60, z = d.z || 60, v = O.vit(name), t = d.t || 60;
-    var pool = (lv - 1) * 5, wt = [dexMain ? w * 0.3 : w, dexMain ? w : w * 0.3, v, z], sum = wt[0] + wt[1] + wt[2] + wt[3];
-    h.attr = wt.map(function (x) { return Math.floor(pool * x / sum); });
+    h.attr = GS.attrs(lv, dexMain, w, z, v);
     h.equip = own ? Object.assign({}, P.eq || {}) : fakeEq(name, cls, lv, P);
     Object.keys(h.equip).forEach(function (sl) { if (h.equip[sl] && !h.equip[sl].aff) h.equip[sl] = null; });
     h.skills = Object.assign({}, P.sk || {});
+    var pl = lv >= 99 && G.hero.para ? G.hero.para.lvl || 0 : 0;             // 99 級的武將：巔峰等級跟主角一樣，平均分配
+    if (pl) { var keys = ['dmg', 'life', 'armor', 'res', 'crit', 'ias', 'avoid', 'main'], al = {}; keys.forEach(function (k, i) { al[k] = Math.min(50, Math.floor(pl / keys.length) + (i < pl % keys.length ? 1 : 0)); }); h.para = { lvl: pl, xp: 0, pts: 0, alloc: al }; }
     var st = S.heroStats(h);
     // 統率
     st.def = Math.round(st.def * (1 + t * 0.008));
     st.block = Math.min(60, st.block + Math.max(0, (t - 40) / 5));
     ['Fire', 'Cold', 'Light', 'Poison'].forEach(function (e) { st['res' + e] = Math.min(75, st['res' + e] + t / 4); });
     var dps = (st.wmin + st.wmax) / 2 * st.aps;
+    // 技能照算，但效果壓到 0.35 次方（不然隨機的技能樹會讓同級武將差到幾十倍，蓋過能力、等級、裝備）
+    var h0 = Object.assign({}, h, { skills: {} }), s0 = S.heroStats(h0), dps0 = (s0.wmin + s0.wmax) / 2 * s0.aps;
+    s0.def = Math.round(s0.def * (1 + t * 0.008));
+    var skF = dps0 > 0 ? Math.pow(dps / dps0, 0.35) : 1, lifeF = s0.lifeMax > 0 ? Math.pow(st.lifeMax / s0.lifeMax, 0.35) : 1;
+    var spellF = Math.pow((1 + (st.ene + st.spellPct + st.dmgPct) / 100) / (1 + (s0.ene + s0.spellPct + s0.dmgPct) / 100), 0.35);
+    dps = dps0 * skF; st.lifeMax = Math.round(s0.lifeMax * lifeF); st._spell = (1 + (s0.ene + s0.spellPct + s0.dmgPct) / 100) * spellF;
     var out = { name: name, lv: lv, cls: cls, w: w, z: z, v: v, t: t, st: st,
                 life: st.lifeMax, dps: dps, def: st.def, crit: st.crit, block: st.block, dodge: st.dodge, leech: st.leech,
                 res: { fire: st.resFire, cold: st.resCold, light: st.resLight, poison: st.resPoison } };
@@ -65,39 +86,48 @@
 
   // 標準武將（能力都 70、白裝、沒技能，12 職業平均）：拿來換算「比同級標準武將強幾倍」
   var refC = {};
-  GS.ref = function (lv) {
-    if (refC[lv]) return refC[lv];
-    var r0 = Math.random, life = 0, dps = 0, spell = 0, n = 0;
+  GS.ref = function (lv, only) {
+    var rk = lv + ':' + (only || ''); if (refC[rk]) return refC[rk];
+    var r0 = Math.random, life = 0, dps = 0, spell = 0, def = 0, n = 0;
     try {
       S.CLASS_KEYS.forEach(function (cls, ci) {
+        if (only && cls !== only) return;
         var seed = 31 + ci * 7919; Math.random = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
         var h = S.newHero(cls, '標準'); h.lvl = lv; h.diff = 0; var pool = (lv - 1) * 5, dexMain = S.CLASSES[cls].main === 'dex';
-        var wt = [dexMain ? 21 : 70, dexMain ? 70 : 21, 70, 70], sum = 231; h.attr = wt.map(function (x) { return Math.floor(pool * x / sum); });
-        h.equip = {}; S.SLOT_KEYS.forEach(function (sl) { try { var it = S.makeItem(lv, 'normal', { slot: sl, cls: cls, plain: 1 }); if (it && it.slot) h.equip[sl] = it; } catch (e) {} });
-        var st = S.heroStats(h); life += st.lifeMax; dps += (st.wmin + st.wmax) / 2 * st.aps; spell += 1 + (st.ene + st.spellPct + st.dmgPct) / 100; n++;
+        h.attr = GS.attrs(lv, dexMain, 70, 70, 70);
+        h.equip = kit(cls, lv, function () { return 'normal'; });
+        var st = S.heroStats(h); st.def = Math.round(st.def * (1 + 70 * 0.008)); life += st.lifeMax; dps += (st.wmin + st.wmax) / 2 * st.aps; spell += 1 + (st.ene + st.spellPct + st.dmgPct) / 100; def += st.def; n++;
       });
     } finally { Math.random = r0; }
-    return (refC[lv] = { life: life / n, dps: dps / n, spell: spell / n });
+    return (refC[rk] = { life: life / n, dps: dps / n, spell: spell / n, def: def / n });
   };
-  GS.CAP = { block: 35, dodge: 25 };
+  GS.CAP = { block: 60, dodge: 40 };                 // 跟主角一樣的上限
   GS.ratio = function (name, lv) {
-    var sh = GS.sheet(name, lv); if (!sh) return null; var R = GS.ref(sh.lv), P = O.profile(name), caster = P && P.K && P.K.ai === 'caster';
-    var dm = caster ? (1 + (sh.st.ene + sh.st.spellPct + sh.st.dmgPct) / 100) / R.spell : sh.dps / R.dps;   // 法術系看精力與法術傷害，其他看武器傷害×攻速
-    // 超過標準的部分壓一下（神裝不會變成幾十倍）：傷害取 0.55 次方、生命取 0.8 次方
-    var hp = sh.life / R.life; hp = hp > 1 ? Math.pow(hp, 0.8) : hp; dm = dm > 1 ? Math.pow(dm, 0.55) : dm;
-    return { sh: sh, hp: hp, dmg: dm };
+    var sh = GS.sheet(name, lv); if (!sh) return null; var R = GS.ref(sh.lv, sh.cls),   // 跟同職業的標準武將比（職業只改變打法，不改變強弱）
+      P = O.profile(name), caster = P && P.K && P.K.ai === 'caster';
+    var dm = caster ? sh.st._spell / R.spell : sh.dps / R.dps;   // 法術系看精力與法術傷害，其他看武器傷害×攻速
+    // 天賦：能力的差距直接乘上去（屬性加成是加法，差距會被稀釋）——武力（法術系看智力）每高於 70 一點傷害 +1.5%；體力每點生命 +1%、統率每點 +0.5%
+    var key = caster ? sh.z : sh.w, tal = Math.max(0.35, 1 + (key - 70) * GS.TAL.dmg), talH = Math.max(0.5, (1 + (sh.v - 70) * GS.TAL.hp) * (1 + (sh.t - 70) * GS.TAL.lead));
+    return { sh: sh, hp: sh.life / R.life * talH, dmg: dm * tal, R: R, tal: tal, talH: talH };
   };
   function gstOf(sh) { return { crit: sh.crit, block: Math.min(GS.CAP.block, sh.block), dodge: Math.min(GS.CAP.dodge, sh.dodge), leech: sh.leech }; }
-  // 套到場上的實體：e 目前的生命／傷害是舊公式的「同級標準值」× 職業裝備倍率；換成 同級標準值 × 能力表倍率
-  GS.apply = function (e, name) {
+  // 所有武將（敵我）共用的戰場換算：
+  //   每下傷害 = 等級曲線 Bd(等級) × 他的能力表比同級標準武將強幾倍
+  //   生命 = 同級標準武將打他 12 下（扣掉標準防禦的減傷）× 他的生命比標準多幾倍 → 兩個一樣強的武將互打大約 12 下
+  GS.Bd = function (lv) { var sl = Math.max(1, Math.round(lv / 4)); return (3 + 1.3 * lv) * Math.pow(1.025, lv) * 2.37 * (1 + 0.12 * (sl - 1)) * GS.DMK; };
+  GS.calc = function (name, lv) {
+    var X = GS.ratio(name, lv); if (!X) return null;
+    var L = X.sh.lv, bd = GS.Bd(L), R = X.R, red = 1 - Math.min(0.75, R.def / (R.def + 40 + L * 12));
+    return { X: X, hp: GS.HITS * bd * red * X.hp, dmg: bd * X.dmg, def: X.sh.def, res: Object.assign({}, X.sh.res), gst: gstOf(X.sh), lv: L };
+  };
+  function put(e, c) {
+    var r = e.maxHp ? e.hp / e.maxHp : 1;
+    e.maxHp = c.hp; e.hp = Math.max(1, c.hp * Math.min(1, r || 1)); e.dmg = c.dmg; e.def = c.def; e.res = c.res; e.gst = c.gst; e._gsX = { hp: c.X.hp, dmg: c.X.dmg }; e.lvl = c.lv;
+  }
+  GS.apply = function (e, name, lv) {
     if (!GS.on || !e) return;
-    var X = GS.ratio(name); if (!X) return;
-    var d = O.data(name), P = O.profile(name), caster = P && P.K && P.K.ai === 'caster';
-    var hpP = (2 + d.t / 25) * (P ? P.hpMul : 1), dmP = (caster ? 0.6 + d.z / 60 : 0.7 + d.w / 45) * (P ? P.dmgMul : 1);
-    var r = e.maxHp ? e.hp / e.maxHp : 1, baseHp = e.maxHp / hpP * 5, baseDm = e.dmg / dmP * 2.37;      // 換回「統率 75、武力 75 的標準武將」
-    e.maxHp = baseHp * X.hp * GS.HPK; e.hp = Math.max(1, e.maxHp * Math.min(1, r || 1));
-    e.dmg = baseDm * X.dmg * GS.DMK; e.def = X.sh.def; e.res = Object.assign({}, X.sh.res);
-    e.gst = gstOf(X.sh); e.offLv = X.sh.lv; e._gsX = { hp: X.hp, dmg: X.dmg };
+    var c = GS.calc(name, lv); if (!c) return;
+    put(e, c); e.offLv = c.lv;
   };
   // 上場的武將
   var sg0 = O.spawnGen;
@@ -106,7 +136,7 @@
   var up0 = G.update, tq = 0;
   G.update = function (dt) {
     var r = up0.apply(this, arguments);
-    try { tq -= dt || 0; if (tq <= 0 && G.L) { tq = 0.3; G.L.ents.forEach(function (e) { if (e.general && !e._gsX && !e.dead && e.kind === 'minion') GS.apply(e, e.general); }); } } catch (err) { console.error(err); }
+    try { tq -= dt || 0; if (tq <= 0 && G.L) { tq = 0.3; G.L.ents.forEach(function (e) { if (e.general && !e.dead && e.kind === 'minion' && (!e._gsX || (O.has(e.general) && O.profRec(e.general).lv !== e.offLv))) GS.apply(e, e.general); }); } } catch (err) { console.error(err); }   // 沒套過、或升級了
     return r;
   };
   // 換裝、配點、升級之後重算
@@ -114,7 +144,7 @@
     var f0 = O[fn]; if (!f0) return;
     O[fn] = function (name) {
       var r = f0.apply(this, arguments);
-      try { GS._c[name] = null; G.L && G.L.ents.forEach(function (e) { if (e.general === name && !e.dead && e._gsX) { var X = GS.ratio(name), fh = X.hp / e._gsX.hp, fd = X.dmg / e._gsX.dmg; e.maxHp *= fh; e.hp = Math.min(e.maxHp, e.hp * fh); e.dmg *= fd; e.def = X.sh.def; e.res = Object.assign({}, X.sh.res); e.gst = gstOf(X.sh); e._gsX = { hp: X.hp, dmg: X.dmg }; } }); } catch (err) { console.error(err); }
+      try { GS._c[name] = null; G.L && G.L.ents.forEach(function (e) { if (e.general === name && !e.dead) GS.apply(e, name); }); } catch (err) { console.error(err); }
       return r;
     };
   });
@@ -124,12 +154,7 @@
     var mir0 = E.mirror;
     E.mirror = function (e) {
       var r = mir0.apply(this, arguments);
-      try {
-        if (e && e.tag && !e.ancient && GS.on) {
-          var hl = G.hero.lvl, lv = e.wildLv || hl, X = GS.ratio(e.tag, lv), X0 = lv !== hl ? GS.ratio(e.tag, hl) : X;
-          if (X) { var fh = X.hp / X0.hp, fd = X.dmg / X0.dmg; e.maxHp *= fh; e.hp = Math.min(e.maxHp, e.hp * fh); e.dmg *= fd; e.def = X.sh.def; e.res = Object.assign({}, X.sh.res); e.gst = gstOf(X.sh); }
-        }
-      } catch (err) { console.error(err); }
+      try { if (e && e.tag && !e.ancient && GS.on) { var c = GS.calc(e.tag, e.wildLv || null); if (c) { put(e, c); e._gsFix = 1; } } } catch (err) { console.error(err); }
       return r;
     };
   }

@@ -175,7 +175,7 @@
     }
     if (E.mirror) { e._mir = 0; E.mirror(e); }                     // 先算成跟主角同級的武將數值，再依等級差換算
     var hpF = S.monHp(lv) / S.monHp(hl), dmF = S.monDmg(lv) / S.monDmg(hl);
-    e.maxHp *= hpF; e.hp = e.maxHp; e.dmg *= dmF; if (!(S.GenStat && S.GenStat.on)) e.def = (e.def || 0) * Math.sqrt(hpF); e.xp = (e.xp || 1) * hpF; e.lvl = lv;
+    if (!(S.GenStat && S.GenStat.on)) { e.maxHp *= hpF; e.hp = e.maxHp; e.dmg *= dmF; e.def = (e.def || 0) * Math.sqrt(hpF); } e.xp = (e.xp || 1) * hpF; e.lvl = lv;   // 用共同公式時，mirror 已經照他自己的等級算好
     var tier = lv >= hl + 30 ? '絕世・' : lv >= hl + 10 ? '強者・' : '';
     e.name = '在野武將・' + tier + name + '（' + lv + ' 級）'; e.scale = (e.scale || 1.22) * (tier ? 1.12 : 1);
     if (O && O.profile) { var P = O.profile(name); if (P) e.offCls = P.cls; }
