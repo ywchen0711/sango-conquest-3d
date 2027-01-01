@@ -1,0 +1,28 @@
+// 山寨與山洞：隨機據點、高等級菁英、寶箱要剿平才打得開、洞口進出、剿平賞賜、城門的路沒被擋住。node tools/lairtest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(800);
+const one = async lv => { await ev((lv) => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.lvl = lv; S.startGame(11, h); S.G.onHeroDeath = () => {}; S.G.me.maxHp = S.G.me.hp = 1e9; }, lv); await wait(1200);
+  return ev(async () => { const S = Sango, G = S.G, C = S.Conq, q = C.ensure(G.hero); const tgt = C.ADJ[G.L.city].find(n => q.own[n] !== q.fac); C.go(tgt, G.L.city, true); await new Promise(r => setTimeout(r, 1200)); const L = G.L, me = G.me; me.x = L.center.x + 0.5; me.y = L.center.y + 3; G.time = G.time; await new Promise(r => setTimeout(r, 2000));
+    const R = S.Growth.ref(); const lord = G.L.ents.find(e => e.cityBoss && !e.dead); const stars = G.L.ents.filter(e => e._grow === 'star' && !e.dead);
+    return { lord: lord && lord.name, grow: lord && lord._grow, ttk: lord ? +(lord.maxHp / R.dps).toFixed(1) : 0, hitPct: lord ? +(lord.dmg / R.life * 100).toFixed(1) : 0, stars: stars.length }; }); };
+const a = await one(10), c = await one(60), d = await one(95);
+console.log(JSON.stringify({ a, c, d }));
+ok(!a.grow, 'growth is off in the early game (lv10) ' + JSON.stringify(a));
+ok(c.grow === 'lord' && c.ttk >= 25 && /【成長】/.test(c.lord), 'city lord grows with the hero at lv60 ' + JSON.stringify(c));
+ok(d.grow === 'lord' && d.ttk >= 25 && d.hitPct >= 10, 'lord stays as hard (vs white gear) at lv95 as at lv60 ' + JSON.stringify(d));
+ok(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
+await b.close();
