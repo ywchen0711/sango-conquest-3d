@@ -52,9 +52,9 @@ const d2 = await ev(async () => { const S = Sango, O = S.Off, h = S.G.hero, q = 
   document.querySelector('#offdetail [data-slot="boots"]').click(); await new Promise(r => setTimeout(r, 100));
   const btn = [...document.querySelectorAll('#offdetail [data-eqi]')].find(b => h.inv[+b.dataset.eqi] === boots); if (btn) btn.click(); await new Promise(r => setTimeout(r, 100));
   const worn = p.eq.boots === boots, inBag = h.inv.includes(boots);
-  const e = S.G.L.ents.find(e => e.general === n && !e.dead), hp0 = e && e.maxHp;
+  const e = S.G.L.ents.find(e => e.general === n && !e.dead), hp0 = e && e.maxHp, df0 = e && e.def, dm0 = e && e.dmg;
   document.querySelector('#offdetail [data-slot="boots"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('#offdetail [data-uneq="boots"]').click(); await new Promise(r => setTimeout(r, 100));
-  return { btn: !!btn, worn, inBag, off: !p.eq.boots && h.inv.includes(boots), hpDown: e ? e.maxHp < hp0 : null }; });
+  return { btn: !!btn, worn, inBag, off: !p.eq.boots && h.inv.includes(boots), hpDown: e ? (e.maxHp < hp0 || e.def < df0 || e.dmg < dm0) : null }; });   // 鞋子不一定有生命詞綴：生命、防禦或傷害有一項下降
 ok(d2.btn && d2.worn && !d2.inBag && d2.off && d2.hpDown !== false, 'equip from bag and unequip on the detail page ' + JSON.stringify(d2));
 // 技能點：重置、自己點（要符合等級與前一招）、自動配點
 const d3 = await ev(async () => { const S = Sango, O = S.Off, q = O.ensure(S.G.hero), n = q.field[0], p = O.profRec(n);

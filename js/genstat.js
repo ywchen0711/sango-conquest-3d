@@ -129,6 +129,8 @@
     var c = GS.calc(name, lv); if (!c) return;
     put(e, c); e.offLv = c.lv;
   };
+  var rset = null;
+  function inRoster(n) { if (!rset && S.Roster && S.Roster.all && S.Roster.all.length) { rset = {}; S.Roster.all.forEach(function (x) { rset[x] = 1; }); } return !!(rset && rset[n]); }
   // 上場的武將
   var sg0 = O.spawnGen;
   O.spawnGen = function (name) { var e = sg0.apply(this, arguments); try { GS.apply(e, name); } catch (err) { console.error(err); } return e; };
@@ -136,7 +138,7 @@
   var up0 = G.update, tq = 0;
   G.update = function (dt) {
     var r = up0.apply(this, arguments);
-    try { tq -= dt || 0; if (tq <= 0 && G.L) { tq = 0.3; G.L.ents.forEach(function (e) { if (e.general && !e.dead && e.kind === 'minion' && (!e._gsX || (O.has(e.general) && O.profRec(e.general).lv !== e.offLv))) GS.apply(e, e.general); }); } } catch (err) { console.error(err); }   // 沒套過、或升級了
+    try { tq -= dt || 0; if (tq <= 0 && G.L) { tq = 0.3; G.L.ents.forEach(function (e) { if (e.general && !e.dead && e.kind === 'minion' && (!e._gsX || (O.has(e.general) && O.profRec(e.general).lv !== e.offLv))) GS.apply(e, e.general); else if (e.kind === 'mon' && e.tag && !e.dead && !e.ancient && !e._gsX && e.side !== 0 && inRoster(e.tag)) GS.apply(e, e.tag, e.lvl); }); } } catch (err) { console.error(err); }   // 沒套過、或升級了；山寨頭目等有名有姓的武將也一樣
     return r;
   };
   // 換裝、配點、升級之後重算
