@@ -66,7 +66,12 @@ const ng = await ev(() => { const S = Sango, G = S.G, L = G.L, me = G.me; const 
   G.hero.ng = 0; const z = f(); G.hero.ng = 2; const t = f(); G.hero.ng = 0; e.dead = true; return { dmg: +(t[0] / z[0]).toFixed(2), hp: +(z[1] / t[1]).toFixed(2), name: S.Persona.ngName(2), z, t, dead: G.dead, inv: me.inv || me.invuln || 0 }; });
 ok(Math.abs(ng.dmg - 1.7) < 0.1 && Math.abs(ng.hp - 2.4) < 0.15 && ng.name === '三週目・地獄', 'new game+ scales enemy damage/HP ' + JSON.stringify(ng));
 // 週目掉寶升級
-const up = await ev(() => { const S = Sango, G = S.G, L = G.L; G.hero.ng = 8; let n = 0, u = 0; for (let i = 0; i < 200; i++) { const it = S.makeItem(30, 'magic', { slot: 'helm', cls: 'guardian' }); const r = S.onDrop(L, it); if (r.q === 'rare') n++; } for (let i = 0; i < 100; i++) { const r = S.onDrop(L, S.makeItem(30, 'rare', { slot: 'helm', cls: 'guardian' })); if (r.q === 'unique') u++; } G.hero.ng = 0; return { n, u }; });
+const up = await ev(() => { const S = Sango, G = S.G, L = G.L; G.hero.ng = 8; S.Persona.DROP_KEEP = 1; let n = 0, u = 0; for (let i = 0; i < 200; i++) { const it = S.makeItem(30, 'magic', { slot: 'helm', cls: 'guardian' }); const r = S.onDrop(L, it); if (r.q === 'rare') n++; } for (let i = 0; i < 100; i++) { const r = S.onDrop(L, S.makeItem(30, 'rare', { slot: 'helm', cls: 'guardian' })); if (r.q === 'unique') u++; } G.hero.ng = 0; S.Persona.DROP_KEEP = 1 / 3; return { n, u }; });
+
+const keep = await ev(() => { const S = Sango, G = S.G, L = G.L, i0 = L.items.length; let u0 = 0;
+  for (let i = 0; i < 90; i++) S.dropItem(L, G.me.x, G.me.y, S.makeItem(20, ['normal', 'magic', 'rare'][i % 3], { slot: 'helm', cls: 'guardian' }));
+  const n = L.items.length - i0; for (let i = 0; i < 6; i++) S.dropItem(L, G.me.x, G.me.y, S.makeItem(20, 'unique', { cls: 'guardian' })); const u = L.items.length - i0 - n; L.items.splice(i0); return { n, u }; });
+ok(keep.n >= 28 && keep.n <= 32 && keep.u === 6, 'only a third of ordinary drops land; uniques all drop ' + JSON.stringify(keep));
 ok(up.n > 60 && up.n < 140 && up.u > 10, 'new game+ upgrades drops ' + JSON.stringify(up));
 // 掉寶演出：暗金 → 橫幅、光柱
 await ev(() => { const S = Sango, G = S.G; S.dropItem(G.L, G.me.x + 1, G.me.y, S.makeItem(40, 'unique', { cls: 'guardian' })); }); await wait(500);

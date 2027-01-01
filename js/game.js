@@ -514,7 +514,7 @@
       if (!L.solid(px, py) && hAt(px, py) === h0 && clearLine(L, x, y, px, py)) { spot = { x: px, y: py }; break; }
     }
     if (!spot) spot = { x: x, y: y };
-    if (S.onDrop && !it._own) { try { it = S.onDrop(L, it) || it; } catch (e) { console.error(e); } }
+    if (S.onDrop && !it._own) { try { var it2 = S.onDrop(L, it); if (it2 === false) return; it = it2 || it; } catch (e) { console.error(e); } }
     L.items.push({ it: it, x: spot.x, y: spot.y });
     if (!it.potion && it.q !== 'normal') sound('loot_' + it.q, G.me);
   }

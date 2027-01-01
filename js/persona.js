@@ -288,9 +288,14 @@
   };
 
   // ================= 掉寶：週目升級 + 演出 =================
-  var banQ = [], banT = 0;
+  var banQ = [], banT = 0, keepAcc = {};
+  P.DROP_KEEP = 1 / 3;          // 掉落數量只留 1/3（暗金、套裝、藥水照舊）；每種品質輪流留，不會忽多忽少
   S.onDrop = function (L, it) {
     var h = G.hero; if (!h || !it || it.potion) return it;
+    if (it.q !== 'unique' && it.q !== 'set' && P.DROP_KEEP < 1) {
+      var qk = it.q || (it.rune != null ? 'rune' : 'misc'); keepAcc[qk] = (keepAcc[qk] == null ? Math.random() : keepAcc[qk]) + P.DROP_KEEP;
+      if (keepAcc[qk] < 1) return false; keepAcc[qk] -= 1;
+    }
     var ng = P.ng();
     if (ng && it.slot && (it.q === 'magic' || it.q === 'rare') && L === G.L) {
       var M = P.ngMul(ng), up = it.q === 'magic' ? (Math.random() < M.rare ? 'rare' : null) : (Math.random() < M.uniq ? 'unique' : null);
