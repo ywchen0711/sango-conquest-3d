@@ -84,7 +84,17 @@
         L.lairs = L0; cave = more.filter(function (a) { return a.kind === 'cave'; })[0];
         if (cave && !L0.some(function (b) { return Math.hypot(cave.x - b.x, cave.y - b.y) < (cave.r || 8) + (b.r || 8) + 4; })) L0.push(cave); else cave = null;
       }
-      if (cave) { cave.ancient = who.i; cave.name = '上古秘境・' + who.name + '之窟'; }
+      if (!cave) {                                                   // 蓋不下山洞：在城外找一片空地當秘境（上古遺跡）
+        var best = null, cx = L.w / 2, cy = L.h / 2;
+        for (var t = 0; t < 400 && !best; t++) {
+          var x = 8 + (hash('ax' + t + L.city) % (L.w - 16)), y = 8 + (hash('ay' + t + L.city) % (L.h - 16));
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) < 30) continue;
+          var okp = true; for (var dy = -3; dy <= 3 && okp; dy++) for (var dx = -3; dx <= 3; dx++) { var ii = (y + dy) * L.w + x + dx; if (!L.walk(ii) || (L.reach && L.reach[ii] < 0)) { okp = false; break; } }
+          if (okp && !L.lairs.some(function (b) { return Math.hypot(x - b.x, y - b.y) < (b.r || 8) + 10; })) best = { x: x + 0.5, y: y + 0.5 };
+        }
+        if (best) { cave = { kind: 'cave', ruin: 1, x: best.x, y: best.y, r: 6, lv: 12, ents: [] }; L.lairs.push(cave); }
+      }
+      if (cave) { cave.ancient = who.i; cave.name = cave.ruin ? '上古遺跡・' + who.name + '之地' : '上古秘境・' + who.name + '之窟'; }
     } catch (e) { console.error(e); }
     return L.lairs;
   };

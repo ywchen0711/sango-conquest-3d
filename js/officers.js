@@ -460,7 +460,7 @@
   // ================= 武將・陣型面板（F） =================
   var card = function (n, role) {
     var d = O.data(n);
-    return '<div class="ocard"><b>' + n + '</b><small>' + (O.profRec && O.has(n) ? O.CK[O.profRec(n).cls].name + '・' + O.profRec(n).lv + ' 級' : TYPE[d.type].name) + (role ? '・' + role : '') + '</small><span>武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '</span></div>';
+    return '<div class="ocard"><b>' + n + '</b><small>' + (O.profRec && O.has(n) ? O.CK[O.profRec(n).cls].name + '・' + O.profRec(n).lv + ' 級' : TYPE[d.type].name) + (role ? '・' + role : '') + '</small><span>武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + (O.vit ? '　體 ' + O.vit(n) : '') + '</span></div>';
   };
   O.html = function () {
     var h = G.hero, q = O.ensure(h), z = O.stratZ();

@@ -233,6 +233,7 @@
     var n = DET.name, p = O.profRec(n), P = calc(p.cls, p.lv, p.eq, p.sk), pts = O.genPts(n), C = S.CLASSES[p.cls], d = O.data(n);
     var s = '<div class="odbox"><h3>' + n + ' <small>' + CK[p.cls].name + '・' + p.lv + ' 級・經驗 ' + p.xp + ' / ' + S.xpNeed(p.lv) + '</small><button class="x" data-dx="1">✕</button></h3>';
     s += '<p class="odsum">武 ' + d.w + '　統 ' + d.t + '　智 ' + d.z + '　｜　攻擊 ×' + P.dmgMul.toFixed(2) + '（裝備 +' + Math.round(P.add.dmg * 100) + '%、技能 +' + Math.round(P.ks.dmg * 100) + '%）　生命 ×' + P.hpMul.toFixed(2) + '（裝備 +' + Math.round(P.add.hp * 100) + '%、技能 +' + Math.round(P.ks.hp * 100) + '%）　防禦 ×' + P.defMul.toFixed(2) + '</p>';
+    if (S.GenStat && S.GenStat.sheet) { var sh = S.GenStat.sheet(n); if (sh) { var X = S.GenStat.ratio(n), cap = S.GenStat.CAP; s += '<p class="odsum">能力（跟主角同一套公式）：武力 ' + sh.w + '　智力 ' + sh.z + '　體力 ' + sh.v + '　統率 ' + sh.t + '　→　生命 ' + sh.life + '　傷害 ' + sh.st.wmin + '–' + sh.st.wmax + '　攻速 ' + sh.st.aps.toFixed(2) + '　防禦 ' + sh.def + '　致命一擊 ' + Math.round(sh.crit) + '%　格擋 ' + Math.round(Math.min(cap.block, sh.block)) + '%　閃避 ' + Math.round(Math.min(cap.dodge, sh.dodge)) + '%　抗性 火 ' + Math.round(sh.res.fire) + '／冰 ' + Math.round(sh.res.cold) + '／雷 ' + Math.round(sh.res.light) + '／毒 ' + Math.round(sh.res.poison) + (sh.leech ? '　吸血 ' + Math.round(sh.leech) + '%' : '') + '　｜　比同級標準武將：生命 ×' + X.hp.toFixed(2) + '、傷害 ×' + X.dmg.toFixed(2) + '</p>'; } }
     // 裝備
     s += '<h4>裝備 <small>點部位可以從背包換裝</small></h4><div class="odeq">';
     SLOTS.forEach(function (sl) {

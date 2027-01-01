@@ -25,7 +25,7 @@ const a2 = await ev(async () => { const S = Sango, G = S.G, A = S.Ancient, C = S
   C.go(k, C.ADJ[k][0], true); await new Promise(r => setTimeout(r, 1500)); const L = G.L; const cave = (L.lairs || []).find(a => a.ancient != null); const e = L.ents.find(e => e.ancient && !e.dead);
   await new Promise(r => setTimeout(r, 800));
   return { city: k, cave: cave && cave.name, boss: e && e.name, tier: e && e.ancient, fixed: e ? Math.abs(e.maxHp - e.fix.hp) < 1 && e.dmg === e.fix.dmg : false, hp: e && Math.round(e.maxHp), scale: e && +e.scale.toFixed(1) }; });
-ok(a2.cave && a2.boss && /★/.test(a2.boss) && a2.fixed && a2.scale > 1.5, 'city with an ancient lair has a cave and a giant fixed-strength boss ' + JSON.stringify(a2));
+ok(a2.cave && /上古/.test(a2.cave) && a2.boss && /★/.test(a2.boss) && a2.fixed && a2.scale > 1.5, 'city with an ancient lair has a cave and a giant fixed-strength boss ' + JSON.stringify(a2));
 // 最強的要巔峰 200＋頂級傳奇裝：一般 99 級黃裝打不動、頂配大約 45 秒
 const a3 = await ev(() => { const S = Sango, A = S.Ancient; const h = S.G.hero; const T6 = A.ref(6), T4 = A.ref(4); const bossHp = T6.dps * A.TTK;
   return { ttkTop: Math.round(bossHp / T6.dps), ttkRare99: Math.round(bossHp / T4.dps), hitsTop: +(1 / A.HIT).toFixed(1), hitsRare99: +(T4.life / (T6.life * A.HIT)).toFixed(1) }; });
