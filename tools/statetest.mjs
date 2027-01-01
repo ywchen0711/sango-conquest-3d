@@ -36,9 +36,9 @@ ok(!s2.pend && s2.city, '30 AI months: no siege battles, no screen jumps ' + JSO
 // 忠誠、羈絆、稅收
 const l1 = await ev(() => { const S = Sango, G = S.G, St = S.State, o = S.Off.ensure(G.hero); ['關羽', '張飛', '典韋'].forEach(n => { if (o.have.indexOf(n) < 0) o.have.push(n); }); o.field = ['關羽', '張飛']; o.post = {};
   const b0 = St.bonds().map(x => x.b.name); const dm = S.Off.bonus().dmgPct; St.setLoy('典韋', 10); G.hero.gold = 1000; const g0 = G.hero.gold; let left = 0; for (let i = 0; i < 40 && o.have.indexOf('典韋') >= 0; i++) St._monthly(); left = o.have.indexOf('典韋') < 0;
-  St.setLoy('關羽', 50); G.hero.gold = 1000; St.reward('關羽'); return { b0, dm, left, loyG: St.loy('關羽'), gold: G.hero.gold }; });
+  St.setLoy('關羽', 50); G.hero.gold = St.giftCost() + 100; St.reward('關羽'); return { b0, dm, left, loyG: St.loy('關羽'), gold: G.hero.gold }; });
 ok(l1.b0.includes('桃園結義') && l1.b0.includes('五虎上將') && l1.dm >= 16, 'bonds: 關羽+張飛 activate bonds with a damage bonus ' + JSON.stringify(l1));
-ok(l1.left && l1.loyG === 62 && l1.gold === 900, 'loyalty: disloyal idle general leaves, reward raises loyalty ' + JSON.stringify(l1));
+ok(l1.left && l1.loyG === 62 && l1.gold === 100, 'loyalty: disloyal idle general leaves, reward raises loyalty ' + JSON.stringify(l1));
 const t1 = await ev(() => { const S = Sango, G = S.G, g0 = G.hero.gold; S.State._monthly(); return G.hero.gold - g0; });
 ok(t1 >= 20, 'monthly tax income ' + t1);
 // 地圖面板：沒有內政、外交、細作
