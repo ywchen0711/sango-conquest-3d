@@ -28,7 +28,7 @@ ok((g2.hp1 > g2.hp0 || g2.dm1 > g2.dm0) && g2.liveUp, 'better gear makes the gen
 // 打鬥：武將會格擋、閃避；出手會有致命一擊
 const g3 = await ev(() => { const S = Sango, G = S.G, O = S.Off, q = O.ensure(G.hero), n = q.field[0]; const e = G.L.ents.find(e => e.general === n && !e.dead); const foe = G.L.ents.find(x => x.kind === 'mon' && !x.dead && x.side !== 0) || G.me;
   const g0 = Object.assign({}, e.gst); e.gst.block = 100; const blk = S.hit(foe, e, { phys: 10 }, { melee: 1 }); e.gst.block = 0; e.gst.dodge = 100; const dg = S.hit(foe, e, { phys: 10 }, { melee: 1 }); e.gst.dodge = 0;
-  const hp0 = foe.hp; e.gst.crit = 100; let big = 0; const a = S.hit(e, foe, { phys: 50 }, { melee: 1 }); e.gst.crit = 0; const c = S.hit(e, foe, { phys: 50 }, { melee: 1 }); foe.hp = hp0; Object.assign(e.gst, g0);
+  const hp0 = foe.hp, fg = foe.gst; foe.gst = null; e.gst.crit = 100; let big = 0; const a = S.hit(e, foe, { phys: 50 }, { melee: 1 }); e.gst.crit = 0; const c = S.hit(e, foe, { phys: 50 }, { melee: 1 }); foe.hp = hp0; foe.gst = fg; Object.assign(e.gst, g0);
   return { blk, dg, critDmg: a, normal: c }; });
 ok(g3.blk === 0 && g3.dg === 0 && g3.critDmg >= g3.normal * 1.8, 'generals block, dodge and crit with the hero rules ' + JSON.stringify(g3));
 // 敵將也用能力表
@@ -37,7 +37,7 @@ const g4 = await ev(async () => { const S = Sango, G = S.G, C = S.Conq, q = C.en
 ok(g4.n >= 1, 'enemy generals also fight with a stat sheet ' + JSON.stringify(g4));
 // 兩個一樣強的武將互打大約 12 下；等級高一截就明顯強
 const g6 = await ev(() => { const S = Sango, GS = S.GenStat, out = {}; for (const lv of [10, 40, 70, 99]) { const R = GS.ref(lv), bd = GS.Bd(lv), red = 1 - Math.min(0.75, R.def / (R.def + 40 + lv * 12)); const hp = GS.HITS * bd * red, hit = bd * red; out[lv] = +(hp / hit).toFixed(1); }
-  const n = S.Off.ensure(S.G.hero).have[0]; const a = GS.calc(n, 40), b = GS.calc(n, 60); const hitsAonB = b.hp / (a.dmg * (1 - Math.min(0.75, b.def / (b.def + 40 + 40 * 12)))), hitsBonA = a.hp / (b.dmg * (1 - Math.min(0.75, a.def / (a.def + 40 + 60 * 12))));
+  const n = S.Roster.all.find(x => !S.Off.has(x)); const a = GS.calc(n, 40), b = GS.calc(n, 60); const hitsAonB = b.hp / (a.dmg * (1 - Math.min(0.75, b.def / (b.def + 40 + 40 * 12)))), hitsBonA = a.hp / (b.dmg * (1 - Math.min(0.75, a.def / (a.def + 40 + 60 * 12))));
   return { equalHits: out, lv40vs60: { needA: Math.round(hitsAonB), needB: Math.round(hitsBonA) }, growthOn: S.Growth.on }; });
 ok(Object.values(g6.equalHits).every(h => h >= 10 && h <= 14) && g6.lv40vs60.needA > g6.lv40vs60.needB * 2 && !g6.growthOn, 'equal generals need ~12 hits; level gap matters; no extra growth multipliers ' + JSON.stringify(g6));
 // 能力有明顯差別：同等級、同樣白裝，關羽遠強於孫乾
