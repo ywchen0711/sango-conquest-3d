@@ -50,7 +50,7 @@ await page.select('select[data-vf="stash:cat"]', 'all'); await wait(200);
 // 共用寶箱
 await page.evaluate(() => { Sango.G.stashMode = 'shared'; }); await fill(); await wait(200);
 let s0 = await box(); await page.click('[data-sellq="stash:magic"]'); await wait(200); let s1 = await box();
-const saved = await page.evaluate(() => JSON.parse(Sango.storeGet('abyss-shared') || '[]'));
+const saved = await page.evaluate(() => JSON.parse(Sango.storeGet('sgcq3d-shared') || '[]'));
 ok(s1.magic === 0 && s1.n === s0.n - s0.magic && (saved.length === s1.n || (saved.items || []).length === s1.n || JSON.stringify(saved).length > 2), `共用寶箱賣掉藍色 ${s0.magic} 件，寶箱有存檔`);
 // 背包也有「賣掉目前篩選」
 await page.evaluate(() => { const S = Sango, G = S.G; G.hero.inv = [S.makeItem(20, 'normal', { slot: 'boots', plain: 1 }), S.makeItem(20, 'normal', { slot: 'boots', plain: 1 }), S.makeRune(1)]; G.open('inv'); }); await wait(200);

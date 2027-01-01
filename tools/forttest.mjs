@@ -27,10 +27,12 @@ ok(f1.gates === 4 && f1.gateEnts === 4 && f1.towers >= 4, 'gates/towers ' + JSON
 ok(f1.centerReach < 0, 'city center blocked until a gate breaks');
 ok(f1.deps.length >= 1 && !f1.deps.includes(f1.boss), 'deputies ' + f1.deps.join('、') + '，主將 ' + f1.boss);
 await shot('gate');
-// 器械攻擊
+// 器械攻擊（測試時城門、器械打不壞：武將用共同公式後很快就會把箭樓拆掉）
+await ev(() => { const L = Sango.G.L; L.ents.forEach(e => { if (e.fort) { e._mh = e.maxHp; e.maxHp = e.hp = 1e12; } }); });
 const t0 = await ev(() => { const S = Sango, G = S.G, L = G.L, t = L.ents.find(e => e.ftype); G.me.x = t.x + 3; G.me.y = t.y + 0.5; window._th = 0; const h0 = S.hit; S.hit = function (src, tg) { if (src && src.fort && tg === G.me) window._th++; return h0.apply(this, arguments); }; G.onHeroDeath = () => {}; return t.ftype; });
 await wait(6000);
 ok(await ev(() => window._th) >= 2, 'tower (' + t0 + ') hits the hero ' + await ev(() => window._th) + ' times in 6s');
+await ev(() => { Sango.G.L.ents.forEach(e => { if (e.fort && e._mh) { e.maxHp = e._mh; e.hp = e._mh; } }); });
 // 打破城門
 await ev(() => { const S = Sango, G = S.G, g = G.L.ents.find(e => e.fort === 'gate'); G.me.x = g.x; G.me.y = g.y + (g.fgate.side === 'n' ? -1.5 : 1.5); g.hp = 1; S.hit(G.me, g, { phys: 1e6 }, {}); });
 await wait(500);

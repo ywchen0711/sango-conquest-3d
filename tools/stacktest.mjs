@@ -17,15 +17,15 @@ await page.evaluate(() => { for (let i = 0; i < 12; i++) Sango.storeDel('sgcq3d-
 await page.reload(); await wait(400);
 await page.waitForSelector('[data-new="0"]'); await page.click('[data-new="0"]'); await wait(200); await page.click('[data-cls="berserker"]'); await wait(500);
 const cap = await page.evaluate(() => ({ inv: Sango.G.api.INV_MAX, st: Sango.G.api.STASH_MAX }));
-ok(cap.inv === 200 && cap.st === 2000, 'capacity x5 ' + JSON.stringify(cap));
+ok(cap.inv === 1000 && cap.st === 2000, 'capacity (bag 1000, stash 2000) ' + JSON.stringify(cap));
 // 撿 3 顆同樣符石 + 2 顆別的 + 2 瓶同種稀有藥水
 const pk = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; h.inv = []; h.lvl = 70;
   [3, 3, 3, 5, 5].forEach(r => G.pickup({ it: S.makeRune(r) })); [0, 1].forEach(() => G.pickup({ it: S.makeElixir('skill') }));
   return h.inv.map(it => (it.rune != null ? 'r' + it.rune : it.elixir) + 'x' + (it.n || 1)); });
 ok(pk.join() === 'r3x3,r5x2,skillx2', 'pickup stacks ' + pk.join());
 // 背包滿了也能疊到已有的那一疊
-const full = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; while (h.inv.length < 200) h.inv.push(S.makeItem(10, 'magic', {})); G.pickup({ it: S.makeRune(3) }); G.pickup({ it: S.makeRune(9) }); return { len: h.inv.length, n: h.inv[0].n, has9: h.inv.some(x => x.rune === 9) }; });
-ok(full.len === 200 && full.n === 4 && !full.has9, 'full bag still stacks ' + JSON.stringify(full));
+const full = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; while (h.inv.length < Sango.G.api.INV_MAX) h.inv.push(S.makeItem(10, 'magic', {})); G.pickup({ it: S.makeRune(3) }); G.pickup({ it: S.makeRune(9) }); return { len: h.inv.length, n: h.inv[0].n, has9: h.inv.some(x => x.rune === 9) }; });
+ok(full.len === 1000 && full.n === 4 && !full.has9, 'full bag still stacks ' + JSON.stringify(full));
 // 鑲符石：只用掉一顆，剩下的還選著
 const so = await page.evaluate(() => { const S = Sango, G = S.G, h = G.hero; h.inv = h.inv.slice(0, 3);
   const w = S.makeItem(60, 'normal', { slot: 'armor', plain: 1 }); w.sockets = 3; w.runes = []; h.inv.push(w); return h.inv.length - 1; });

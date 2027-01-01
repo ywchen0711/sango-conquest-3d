@@ -25,7 +25,7 @@
     if (R) { if (cvs.parentNode !== host) host.insertBefore(cvs, ref); return true; }
     try {
       cvs = document.createElement('canvas'); cvs.id = 'duel-3d'; host.insertBefore(cvs, ref);
-      R = new T.WebGLRenderer({ canvas: cvs, antialias: true });
+      R = new T.WebGLRenderer({ canvas: cvs, antialias: true }); R.debug.checkShaderErrors = false;   // 不要每個新著色器都同步檢查（會卡住畫面）
       R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(960, 540, false);
       R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping;
       cam = new T.OrthographicCamera(-16, 16, 9, -9, .1, 300);

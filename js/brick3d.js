@@ -295,7 +295,7 @@
     if (SR) return SR;
     try {
       var c = document.createElement('canvas');
-      SR = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      SR = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); SR.debug.checkShaderErrors = false;
       SR.toneMapping = T.ACESFilmicToneMapping; SR.toneMappingExposure = 1.3;
       SS = new T.Scene();
       SS.add(new T.HemisphereLight('#fff4e0', '#5a5440', 1.5));
@@ -442,7 +442,9 @@
       if (u.mount) { P.mgroup = pathOf(f, u.mount.group); P.mlegs = u.mount.legs.map(function (l) { return pathOf(f, l); }); }
       c = figCache[key] = { f: f, P: P };
     }
-    var n = c.f.clone(true), u0 = c.f.userData, P2 = c.P;
+    var u0 = c.f.userData; c.f.userData = {};            // three.js 的 clone 會把 userData 整個 JSON 化（裡面是關節物件 → 連貼圖都轉成圖片），先拿掉，關節下面再對回去
+    var n; try { n = c.f.clone(true); } finally { c.f.userData = u0; }
+    var P2 = c.P;
     n.userData = { body: byPath(n, P2.body), head: byPath(n, P2.head), wpn: P2.wpn ? byPath(n, P2.wpn) : null, legs: P2.legs.map(function (p) { return byPath(n, p); }), arms: P2.arms.map(function (p) { return byPath(n, p); }),
       wings: P2.wings.map(function (p) { return byPath(n, p); }), mount: u0.mount ? { group: byPath(n, P2.mgroup), legs: P2.mlegs.map(function (p) { return byPath(n, p); }), seatY: u0.mount.seatY, seatZ: u0.mount.seatZ } : null,
       t: Math.random() * 10, arm0: u0.arm0, arm1: u0.arm1, wpnR: u0.wpnR.clone(), weapon: u0.weapon };

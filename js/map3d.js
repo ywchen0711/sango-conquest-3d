@@ -56,7 +56,7 @@
     if (R) return true;
     try {
       cvs = document.createElement('canvas');
-      R = new T.WebGLRenderer({ canvas: cvs, antialias: true, alpha: true });
+      R = new T.WebGLRenderer({ canvas: cvs, antialias: true, alpha: true }); R.debug.checkShaderErrors = false;   // 不要每個新著色器都同步檢查（會卡住畫面）
       R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(W, H, false);
       R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true;
       scene = new T.Scene();

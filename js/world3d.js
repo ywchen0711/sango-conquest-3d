@@ -29,7 +29,7 @@
     try {
       cvs = document.createElement('canvas'); cvs.id = 'view3d';
       var v = document.getElementById('view'); v.parentNode.insertBefore(cvs, v);
-      R = new T.WebGLRenderer({ canvas: cvs, antialias: true });
+      R = new T.WebGLRenderer({ canvas: cvs, antialias: true }); R.debug.checkShaderErrors = false;   // 不要每個新著色器都同步檢查（會卡住畫面）
       R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
       R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
       R.outputColorSpace = T.SRGBColorSpace || R.outputColorSpace;
@@ -281,7 +281,7 @@
     if (!init()) return false;
     var cw = Math.round(W / Rd.dpr), ch = Math.round(H / Rd.dpr);
     qTick();
-    var qpr = QL.lv === 0 ? Rd.dpr : QL.lv === 1 ? Math.min(Rd.dpr, 1.25) : Math.min(Rd.dpr, 1);
+    var qpr = QL.lv === 0 ? Rd.dpr : QL.lv === 1 ? Math.min(Rd.dpr, 1.25) : QL.lv === 2 ? Math.min(Rd.dpr, 1) : Math.min(Rd.dpr, 0.8);
     if (R.getPixelRatio() !== qpr) R.setPixelRatio(qpr);
     var sz = R.getSize(new T.Vector2()); if (sz.x !== cw || sz.y !== ch) R.setSize(cw, ch, false);
     if (cur !== L) setLevel(L);
@@ -545,6 +545,7 @@
   var QL = { lv: 0, ema: 16, last: 0, evalT: 0, good: 0, lock: null };
   function qApply() {
     var ms = QL.lv >= 2 ? 1024 : 2048;
+    if (sun) sun.castShadow = QL.lv < 3;               // 極低：不畫影子（少掉整個影子繪製）
     if (sun && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   }
   function qTick() {
@@ -553,10 +554,16 @@
     QL.last = t;
     if (QL.lock != null) { if (QL.lv !== QL.lock) { QL.lv = QL.lock; qApply(); } return; }
     if (t < QL.evalT) return; QL.evalT = t + 2000;
-    if (QL.ema > 26 && QL.lv < 2) { QL.lv++; QL.good = 0; qApply(); }
+    if (QL.ema > 26 && QL.lv < 3) { QL.lv++; QL.good = 0; qApply(); }
     else if (QL.ema < 17 && QL.lv > 0) { if (++QL.good >= 4) { QL.lv--; QL.good = 0; qApply(); } }
     else QL.good = 0;
   }
+  try { var qs = localStorage.getItem('sgcq3d_quality'); if (qs != null && qs !== '' && qs !== 'auto') QL.lock = +qs; } catch (e) {}
+  W3.QNAMES = ['高', '中', '低', '極低'];
+  W3.setQuality = function (v) { QL.lock = v == null ? null : v; if (v == null) QL.good = 0; try { localStorage.setItem('sgcq3d_quality', v == null ? 'auto' : String(v)); } catch (e) {} W3.qLabel(); };
+  W3.qLabel = function () { var b = document.getElementById('btn-q'); if (b) b.textContent = '畫質：' + (QL.lock == null ? '自動（' + W3.QNAMES[QL.lv] + '）' : W3.QNAMES[QL.lock]); };
+  document.addEventListener('click', function (ev) { if (!ev.target.closest || !ev.target.closest('#btn-q')) return; var seq = [null, 0, 1, 2, 3], i = seq.indexOf(QL.lock); W3.setQuality(seq[(i + 1) % seq.length]); G.msg && G.msg('畫質：' + (QL.lock == null ? '自動（畫面變慢會自動降低）' : W3.QNAMES[QL.lock] + (QL.lock === 3 ? '（不畫影子、解析度降低）' : '')), '#c8c0a8'); });
+  setInterval(function () { W3.qLabel(); }, 2000);
   W3.quality = function (lv) { if (lv === undefined) return { lv: QL.lv, ms: +QL.ema.toFixed(1), lock: QL.lock }; QL.lock = lv; };
   W3.info = function () { return R && R.info ? { calls: R.info.render.calls, tris: R.info.render.triangles, geo: R.info.memory.geometries, tex: R.info.memory.textures, figs: figs.size } : null; };
   W3.chips = function (x, y, color, n, pow) {
