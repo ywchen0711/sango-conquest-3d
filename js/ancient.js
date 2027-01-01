@@ -94,7 +94,11 @@
         }
         if (best) { cave = { kind: 'cave', ruin: 1, x: best.x, y: best.y, r: 6, lv: 12, ents: [] }; L.lairs.push(cave); }
       }
-      if (cave) { cave.ancient = who.i; cave.name = cave.ruin ? '上古遺跡・' + who.name + '之地' : '上古秘境・' + who.name + '之窟'; }
+      if (cave) {
+        cave.ancient = who.i; cave.name = cave.ruin ? '上古遺跡・' + who.name + '之地' : '上古秘境・' + who.name + '之窟';
+        // 入口：上古之主不在這張地圖上（不然遠程可以隔著岩壁打），走進入口才進到另一張隔離的地圖
+        L.objs.push({ kind: 'cavein', anc: 'in', name: '進入' + cave.name, x: Math.floor(cave.x) + 0.5, y: Math.floor(cave.y) + 0.5, lair: cave });
+      }
     } catch (e) { console.error(e); }
     return L.lairs;
   };
@@ -105,8 +109,8 @@
     if (who.kind === 'beast') return S.MONSTERS[who.look] ? who.look : (O && O.ANIMALS && O.ANIMALS[0]) || 'wolf';
     var k = 's_neutral_' + who.look; return S.MONSTERS[k] ? k : Object.keys(S.MONSTERS).filter(function (m) { return /^s_neutral_/.test(m); })[0];
   }
-  A.spawnBoss = function (L, lair) {
-    var who = A.of(L.city); if (!who || lair.ancient !== who.i) return null;
+  A.spawnBoss = function (L, lair, who0) {
+    var who = who0 || A.of(L.city); if (!who || lair.ancient !== who.i) return null;
     var R = A.ref(who.tier), p = null;
     for (var t = 0; t < 40; t++) { var x = lair.x + (Math.random() - 0.5) * (lair.r || 6), y = lair.y + (Math.random() - 0.5) * (lair.r || 6) * 0.6; if (!L.solid(x, y)) { p = { x: x, y: y }; break; } }
     if (!p) p = { x: lair.x, y: lair.y };
@@ -129,8 +133,7 @@
       if (!had && L && L.lairs) L.lairs.forEach(function (lair) {
         if (lair.ancient == null) return;
         (lair.ents || []).forEach(function (m) { if (m.lairBoss && m.name) m.name = '秘境守衛・' + (m.tag || '頭目'); });   // 原本的洞窟頭目：別跟上古之主搞混
-        var e = A.spawnBoss(L, lair); if (!e) return;
-        var who = A.of(L.city);
+        var who = A.of(L.city); if (!who) return;
         G.msg('傳說：' + C.cityName(L.city) + '城外的「' + lair.name + '」深處，住著' + (who.kind === 'beast' ? '上古神獸' : '上古武將') + ' ' + who.name + '（' + stars(who.tier) + '）' + (who.tier >= 6 ? '——據說要巔峰 200、一身頂級傳奇裝備才打得贏' : ''), '#f0c0f0');
       });
     } catch (e) { console.error(e); }
@@ -155,7 +158,12 @@
   G.update = function (dt) {
     try {
       var L = G.L;
-      if (L && L.city) L.ents.forEach(function (e) {
+      if (L && L.city && L.lairs && !L._ancGate) {       // 保險：有上古山洞卻沒有入口（例如讀回來的舊地圖）就補上
+        L._ancGate = 1;
+        L.lairs.forEach(function (c) { if (c.ancient != null && !L.objs.some(function (o) { return o.kind === 'cavein' && o.anc === 'in'; })) L.objs.push({ kind: 'cavein', anc: 'in', name: '進入' + c.name, x: Math.floor(c.x) + 0.5, y: Math.floor(c.y) + 0.5, lair: c }); });
+        L.ents.forEach(function (e) { if (e.ancient && !e.dead && !e.homeRoom) { e.dead = true; e.gone = 1; e.noLoot = 1; e._aLoot = 1; } });   // 舊版留在城外地圖上的上古之主收掉
+      }
+      if (L && (L.city || L.ancRoom)) L.ents.forEach(function (e) {
         if (!e.ancient) return;
         if (e.dead) { if (!e._aLoot) { e._aLoot = 1; loot(L, e); } return; }
         var f = e.fix; if (e.maxHp !== f.hp) { var r = e.hp / e.maxHp; e.maxHp = f.hp; e.hp = Math.max(1, f.hp * Math.min(1, r)); } if (e.dmg !== f.dmg) e.dmg = f.dmg; if (e.def !== f.def) e.def = f.def;
@@ -164,4 +172,57 @@
     return up0.apply(this, arguments);
   };
   A.stars = stars;
+
+  // ---- 上古秘境：另一張隔離的地圖（真正的牆擋視線與投射物）——入口 → 窄窄彎曲的甬道 → 圓形大殿 ----
+  A.ROOM = { W: 47, H: 41 };
+  A.makeRoom = function (cityL, lair) {
+    var who = A.of(cityL.city); if (!who) return null;
+    var W = A.ROOM.W, H = A.ROOM.H, L = new S.Level(W, H), cx = Math.floor(W / 2), cy = 13, R = 10;
+    L.props = [];
+    function open(x, y) { L.set(x, y, 0); }
+    // 大殿
+    for (var y = 1; y < H - 1; y++) for (var x = 1; x < W - 1; x++) { var dx = (x - cx) / R, dy = (y - cy) / (R * 0.85); if (dx * dx + dy * dy <= 1) open(x, y); }
+    // 甬道：從最下面往上，寬 2 格，左右彎兩次
+    var path = [[cx, H - 3], [cx, H - 8], [cx - 10, H - 8], [cx - 10, H - 14], [cx + 8, H - 14], [cx + 8, cy + 8], [cx, cy + 8], [cx, cy + 5]];
+    for (var i = 0; i + 1 < path.length; i++) {
+      var a = path[i], b = path[i + 1], sx = Math.sign(b[0] - a[0]), sy = Math.sign(b[1] - a[1]), px = a[0], py = a[1];
+      for (var g = 0; g < 80; g++) { open(px, py); open(px + 1, py); open(px, py + 1); open(px + 1, py + 1); if (px === b[0] && py === b[1]) break; px += sx; py += sy; }
+    }
+    // 大殿裡的石柱（擋視線，可以拿來躲）
+    [[-5, -3], [5, -3], [-6, 3], [6, 3]].forEach(function (o) { L.set(cx + o[0], cy + o[1], 1); L.set(cx + o[0] + 1, cy + o[1], 1); });
+    L.ancRoom = { city: cityL.city, who: who.i }; L.mlvl = A.TIER[who.tier].lv; L.diff = G.hero.diff || 0; L.floor = cityL.floor;
+    L.theme = Object.assign({}, cityL.theme || {}, { name: '上古秘境', kind: 'rooms', floor: '#3a3630', floor2: '#34302a', wall: '#0e0c0a', wallTop: '#2a2620', deco: '#6a6050', mobs: (cityL.theme && cityL.theme.mobs) || [] });
+    L.areaName = (who.kind === 'beast' ? '上古秘境・' : '上古遺跡・') + who.name + '之' + (who.kind === 'beast' ? '窟' : '殿');
+    L.bakeSeed = (cityL.mapSeed || 1) * 7 + who.i; L.themeIdx = cityL.themeIdx || 0;
+    L.start = { x: cx, y: H - 4 };
+    L.objs.push({ kind: 'cavein', anc: 'out', name: '離開' + L.areaName, x: cx + 0.5, y: H - 2.5 });
+    L.objs.push({ kind: 'mark', name: '★ ' + who.name + '（' + stars(who.tier) + '）', x: cx + 0.5, y: cy - R + 0.5 });
+    L.dmap = L.dist(L.start.x, L.start.y);
+    for (var k = 0; k < W * H; k++) L.seen[k] = 1;
+    var fake = { ancient: who.i, x: cx + 0.5, y: cy - 1, r: 4, ents: [] };
+    var e = A.spawnBoss(L, fake, who); if (e) { e.lair = null; e.x = cx + 0.5; e.y = cy - 1; e.awake = false; e.homeRoom = 1; }
+    return L;
+  };
+  A.enter = function (gate) {
+    var L0 = G.L, lair = gate.lair, who = A.of(L0.city); if (!who) return;
+    var L = A.makeRoom(L0, lair); if (!L) return;
+    L.back = { L: L0, x: gate.x, y: gate.y + 1.2 };
+    G.enter(L, L.start.x, L.start.y);
+    var shd = document.getElementById('siegehud'); if (shd) shd.hidden = true;
+    var wh = document.getElementById('where'); if (wh) wh.textContent = L.areaName;
+    G.msg('走進了' + L.areaName + '……四周的岩壁擋住了外面的一切（遠程攻擊也打不進來）', '#d8c090');
+    G.msg('大殿深處：' + (who.kind === 'beast' ? '上古神獸 ' : '上古武將 ') + who.name + '（' + stars(who.tier) + '）。走近牠才會醒來。', '#e8c8a0');
+  };
+  A.leave = function () {
+    var L = G.L, b = L && L.back; if (!b) return;
+    G.enter(b.L, Math.floor(b.x), Math.floor(b.y));
+    G.msg('離開了' + L.areaName, '#c8b898');
+    if (S.Conq && S.Conq.hud) S.Conq.hud();
+  };
+  var int0 = G.interact;
+  G.interact = function (o) {
+    if (o && o.kind === 'cavein' && o.anc) { if (o.anc === 'in') A.enter(o); else A.leave(); return; }
+    return int0.apply(this, arguments);
+  };
+  // 死在秘境裡：照常回城；在秘境裡不准用「回城」以外的方式離開（地圖上沒有別的出口）
 })(window.Sango);

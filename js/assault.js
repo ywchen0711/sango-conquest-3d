@@ -274,15 +274,25 @@
   }
   A.drop = drop; A.spawnObj = function (L, k, x, y) { return spawnObj(L, k, x, y); };
   A.mul = function (L) { var as = L && L.assault; if (!as || as.morale == null) return 1; return 0.15 + 0.85 * Math.pow(1 - as.morale / 100, 1.5); };
+  try { A.mini = localStorage.getItem('sgcq3d_shmini') === '1'; } catch (e) {}
+  document.addEventListener('click', function (ev) {
+    if (!ev.target.closest || !ev.target.closest('#siegehud [data-shx]')) return;
+    A.mini = !A.mini; try { localStorage.setItem('sgcq3d_shmini', A.mini ? '1' : '0'); } catch (e) {}
+    A.hud();
+  });
   A.hud = function () {
     var L = G.L, as = L && L.assault, el = document.getElementById('siegehud');
     var show = as && as.morale != null && !as.taken && L.city && C.ensure(G.hero).own[L.city] !== C.ensure(G.hero).fac;
     if (!show) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement('div'); el.id = 'siegehud'; document.body.appendChild(el); }
     el.hidden = false;
-    var m = Math.round(as.morale), alive = function (k) { return as.objs.filter(function (e) { return e.siegeObj === k && !e.dead; }).length; };
+    var m = Math.round(as.morale);
+    var bar = '<span class="mbar"><i style="width:' + m + '%;background:' + (m > 60 ? '#b05040' : m > 30 ? '#c09040' : '#6a9a5a') + '"></i></span><em>' + m + '</em>';
+    el.classList.toggle('mini', !!A.mini);
+    if (A.mini) { el.innerHTML = '<b>士氣</b>' + bar + '<button class="shx" data-shx title="展開攻城資訊">▾</button>'; return; }
+    var alive = function (k) { return as.objs.filter(function (e) { return e.siegeObj === k && !e.dead; }).length; };
     var tw = L.ents.filter(function (e) { return e.fort === 'tower' && !e.dead && !e.mine; }).length;
-    el.innerHTML = '<b>守軍士氣</b><span class="mbar"><i style="width:' + m + '%;background:' + (m > 60 ? '#b05040' : m > 30 ? '#c09040' : '#6a9a5a') + '"></i></span><em>' + m + '</em>' +
+    el.innerHTML = '<button class="shx" data-shx title="收起攻城資訊（只留士氣條）">▴</button><b>守軍士氣</b>' + bar +
       '<small>太守受傷 ×' + A.mul(L).toFixed(2) + '　帥旗 ' + alive('banner') + '　糧倉 ' + alive('granary') + '　器械 ' + tw + (as.beacons.length ? '　烽火台 ' + alive('beacon') : '') + '</small>' +
       (as.muts && as.muts.length ? '<small class="mut">亂世詞綴：' + as.muts.map(function (k) { return MUTS[k].name; }).join('・') + '</small>' : '') +
       (as.orders && as.orders.length ? '<small class="ord">軍令：' + as.orders.map(function (o) { var O = ORDERS[o.k], d = o.done || (!O.end && O.test(L, as)); if (d) o.done = 1; return '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✔' : '□') + O.name + (O.live ? ' ' + O.live(L, as) : '') + '</span>'; }).join('　') + '</small>' : '');

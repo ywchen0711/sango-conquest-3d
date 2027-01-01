@@ -624,3 +624,6 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 
 #scout .sc-gu, #scout .sc-gf, #scout .sc-gw { font-size: 11px; padding: 0 4px; border-radius: 3px; margin-left: 3px; font-weight: normal; }
 #scout .sc-gu { background: #6a4a20; color: #f0d090; } #scout .sc-gf { background: #5a5020; color: #e8e0a0; } #scout .sc-gw { background: #3e3a2a; color: #d8c890; }
+#siegehud { pointer-events: auto; }
+#siegehud .shx { float: right; margin: -2px -6px 0 8px; background: none; border: 1px solid rgba(176,140,100,.45); color: #d8c8a0; border-radius: 3px; font-size: 11px; line-height: 14px; padding: 0 5px; cursor: pointer; }
+#siegehud.mini { padding: 2px 8px; } #siegehud.mini .mbar { width: 90px; } #siegehud.mini .shx { float: none; margin: 0 0 0 6px; }

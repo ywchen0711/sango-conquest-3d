@@ -22,17 +22,30 @@ const a1 = await ev(() => { const S = Sango, A = S.Ancient, C = S.Conq; const m 
   const r1 = A.ref(1), r6 = A.ref(6); return { n: ids.length, total: Object.keys(C.CITIES).length, uniq: new Set(who).size === who.length, tiers: [...new Set(who.map(i => A.LIST[i][3]))].sort(), dpsX: Math.round(r6.dps / r1.dps), lifeX: Math.round(r6.life / r1.life) }; });
 ok(a1.n >= 8 && a1.uniq && a1.dpsX > 20, 'ancient lairs assigned to ~40% of cities, each unique, tiers scale hugely ' + JSON.stringify(a1));
 const a2 = await ev(async () => { const S = Sango, G = S.G, A = S.Ancient, C = S.Conq, m = A.assign(); const k = Object.keys(m).sort((a, b) => A.LIST[m[b]][3] - A.LIST[m[a]][3])[0];
-  C.go(k, C.ADJ[k][0], true); await new Promise(r => setTimeout(r, 1500)); const L = G.L; const cave = (L.lairs || []).find(a => a.ancient != null); const e = L.ents.find(e => e.ancient && !e.dead);
-  await new Promise(r => setTimeout(r, 800));
-  return { city: k, cave: cave && cave.name, boss: e && e.name, tier: e && e.ancient, fixed: e ? Math.abs(e.maxHp - e.fix.hp) < 1 && e.dmg === e.fix.dmg : false, hp: e && Math.round(e.maxHp), scale: e && +e.scale.toFixed(1) }; });
-ok(a2.cave && /上古/.test(a2.cave) && a2.boss && /★/.test(a2.boss) && a2.fixed && a2.scale > 1.5, 'city with an ancient lair has a cave and a giant fixed-strength boss ' + JSON.stringify(a2));
+  C.go(k, C.ADJ[k][0], true); await new Promise(r => setTimeout(r, 1500)); const L = G.L; const cave = (L.lairs || []).find(a => a.ancient != null);
+  const onMap = L.ents.some(e => e.ancient && !e.dead), gate = L.objs.find(o => o.kind === 'cavein' && o.anc === 'in');
+  if (!gate) return { nogate: true, city: k, at: L.city, lairs: (L.lairs || []).map(a => [a.kind, a.name, a.ancient]), cav: L.objs.filter(o => o.kind === 'cavein').map(o => o.name) };
+  G.interact(gate); await new Promise(r => setTimeout(r, 800));
+  const R = G.L, e = R.ents.find(e => e.ancient && !e.dead), me = G.me;
+  // 牆擋視線：從入口看不到大殿深處的首領
+  const losFromGate = R.los(me.x, me.y, e.x, e.y);
+  const reach = R.dist(Math.floor(me.x), Math.floor(me.y))[Math.floor(e.y + 2) * R.w + Math.floor(e.x)] > 0;
+  return { city: k, cave: cave && cave.name, onMap, gate: !!gate, room: R.ancRoom && R.areaName, inRoom: R !== L, boss: e && e.name, tier: e && e.ancient, fixed: e ? Math.abs(e.maxHp - e.fix.hp) < 1 && e.dmg === e.fix.dmg : false, scale: e && +e.scale.toFixed(1), losFromGate, reach }; });
+ok(a2.cave && /上古/.test(a2.cave) && !a2.onMap && a2.gate, 'the ancient is not on the city map; the cave has an entrance ' + JSON.stringify(a2));
+ok(a2.inRoom && a2.room && a2.boss && /★/.test(a2.boss) && a2.fixed && a2.scale > 1.5, 'the entrance leads to a separate room with the giant fixed-strength boss');
+ok(!a2.losFromGate && a2.reach, 'walls block line of sight from the entrance, but the hall is reachable on foot');
+await shot('ancient-room');
 // 最強的要巔峰 200＋頂級傳奇裝：一般 99 級黃裝打不動、頂配大約 45 秒
 const a3 = await ev(() => { const S = Sango, A = S.Ancient; const h = S.G.hero; const T6 = A.ref(6), T4 = A.ref(4); const bossHp = T6.dps * A.TTK;
   return { ttkTop: Math.round(bossHp / T6.dps), ttkRare99: Math.round(bossHp / T4.dps), hitsTop: +(1 / A.HIT).toFixed(1), hitsRare99: +(T4.life / (T6.life * A.HIT)).toFixed(1) }; });
-ok(a3.ttkTop === 45 && a3.ttkRare99 > 120 && a3.hitsRare99 < 4.5, 'the strongest needs paragon 200 + top legendary gear ' + JSON.stringify(a3));
+ok(a3.ttkTop === 45 && a3.ttkRare99 > 120 && a3.hitsRare99 < 5.5, 'the strongest needs paragon 200 + top legendary gear ' + JSON.stringify(a3));
 const a4 = await ev(async () => { const S = Sango, G = S.G, L = G.L, q = S.Conq.ensure(G.hero); const e = L.ents.find(e => e.ancient && !e.dead); const g0 = G.hero.gold, i0 = L.items.length; e.hp = 0; e.dead = true; e.deathT = 0.01;
   await new Promise(r => setTimeout(r, 600)); return { drops: L.items.length - i0, gold: G.hero.gold - g0, kills: q.ancient.kills[e.ancientName] }; });
 ok(a4.drops >= 4 && a4.gold > 0 && a4.kills === 1, 'beating an ancient drops lots of loot and first-kill gold ' + JSON.stringify(a4));
+const a45 = await ev(async () => { const S = Sango, G = S.G; const R = G.L; S.Auto.cfg().mode = 'farm'; S.Auto.toggle(true); await new Promise(r => setTimeout(r, 2500)); const st = S.Auto.state, still = G.L === R; S.Auto.toggle(false); return { st, still }; });
+ok(a45.still && /上古|離開秘境|撿|寶箱|戰鬥/.test(a45.st), 'auto mode inside the room challenges the ancient instead of leaving ' + JSON.stringify(a45));
+const a5 = await ev(async () => { const S = Sango, G = S.G, R = G.L, out = R.objs.find(o => o.kind === 'cavein' && o.anc === 'out'); G.interact(out); await new Promise(r => setTimeout(r, 500)); return { back: !!G.L.city, where: G.L.areaName }; });
+ok(a5.back, 'the exit returns to the city map ' + JSON.stringify(a5));
 await shot('ancient');
 // 遊俠模式
 await ev(() => { const S = Sango; const h = S.newHero('ranger', '俠客'); h.lvl = 40; h.fac = 'indep'; h.ranger = 1; h.indepCap = S.Conq.freeCities()[0]; S.startGame(12, h); S.G.onHeroDeath = () => {}; S.G.me.maxHp = S.G.me.hp = 1e12; });

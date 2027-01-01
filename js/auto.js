@@ -72,6 +72,13 @@
     return order[0];
   }
   function farm(L, me, h, cq, dt) {
+    if (L.ancRoom) {                                 // 上古秘境：自己走進來的，就去挑戰上古之主；打完（或沒有）就出去
+      var ab = L.ents.filter(function (e) { return e.ancient && !e.dead; })[0];
+      if (ab) { A.state = '挑戰上古之主 ' + (ab.ancientName || ''); A.farmT = { e: ab }; if (Math.hypot(ab.x - me.x, ab.y - me.y) < 9) ab.awake = true; go(ab.x, ab.y); return true; }
+      var ex = L.objs.filter(function (o) { return o.kind === 'cavein' && o.anc === 'out'; })[0];
+      A.state = '離開秘境'; if (!L.items.length || A.cityT > 20) { if (S.Ancient && S.Ancient.leave) S.Ancient.leave(); } else if (ex) go(ex.x, ex.y);
+      A.cityT = (A.cityT || 0) + dt; return true;
+    }
     cq.farmVisit = cq.farmVisit || {}; if (!A.farmIn || A.farmIn !== L) { A.farmIn = L; cq.farmVisit[L.city] = Date.now(); A.cityT = 0; A.postFog = 0; }
     A.cityT = (A.cityT || 0) + dt;
     var near = lairTarget(L, me, h, 25);
@@ -391,7 +398,7 @@
     var L = G.L, me = G.me, h = G.hero, c = A.cfg();
     if (G.dead || me.dead) { A.state = '倒下了'; return; }
     if (G.autoHold > 0) { G.autoHold -= dt; A.state = '手動操作中'; return; }
-    if (S.Conq && !L.city && !L.town) { A.state = '回到天下爭霸的城池'; A.floorT = 0; S.Conq.resume(h); return; }   // 天下爭霸：不在魔域的關卡練功
+    if (S.Conq && !L.city && !L.town && !L.ancRoom) { A.state = '回到天下爭霸的城池'; A.floorT = 0; S.Conq.resume(h); return; }   // 天下爭霸：不在魔域的關卡練功
     if (c.points && (h.skillPts || h.statPts >= 1) && A.spendPoints()) G.refresh();
     if (c.points && S.Para && h.para && h.para.pts > 0) {                 // 巔峰點：照配裝評分 (有指定筆記就用筆記的模式)
       var pn = S.Advisor && S.Advisor.planNote(h);
@@ -491,6 +498,7 @@
       if (dist(me, up) < 1.3 || A.floorT > 360) { G.pending = null; A.floorT = 0; G.interact(up); }
       return;
     }
+    if (L.ancRoom && S.Conq && farm(L, me, h, S.Conq.ensure(h), dt)) return;   // 上古秘境：不管哪種模式都去挑戰上古之主
     if (L.relief) {                                    // 天下行：探索完就往東走到下一區
       if (S.Siege && S.Siege.active()) {             // 守城戰：殺進城的敵軍，沒有就守在城心
         var sf = S.Siege.target(me);

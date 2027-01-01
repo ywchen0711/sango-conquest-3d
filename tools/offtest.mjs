@@ -29,7 +29,8 @@ ok(gen.length === 1 && gen[0].startsWith('夏侯惇'), 'general follows on field
 await ev(() => Sango.Conq.go('wan', 'xuchang')); await wait(500);
 const hum = await ev(() => { const S = Sango, L = S.G.L; const t = L.spawns.map(s => s.type); return { n: t.length, h: t.filter(x => S.Off.isHuman(x)).length, boss: (L.spawns.find(s => s.cityBoss) || {}).type, mobs: L.theme.mobs.filter(x => S.Off.isHuman(x)).length + '/' + L.theme.mobs.length }; });
 ok(hum.h / hum.n > 0.75 && hum.boss === 'g_neutral', 'mostly humanoid enemies ' + JSON.stringify(hum));
-// 比武事件
+// 比武事件（測試時主角不受傷：敵將現在用共同公式、可能拿到好武器，12 級主角可能 1 秒內倒下，事件就停了）
+await ev(() => { const S = Sango, h0 = S.hit; S.hit = function (src, t) { if (t === S.G.me) return 0; return h0.apply(this, arguments); }; });
 await ev(() => { const G = Sango.G, me = G.me; G.L.offEvents = [{ kind: 'duel', name: '甘寧', x: me.x + 4, y: me.y, st: 0 }]; for (let k = 0; k < 6 && G.L.solid(G.L.offEvents[0].x, me.y); k++) G.L.offEvents[0].x -= 1; });
 await wait(1500);
 await shot('o1-duel');
