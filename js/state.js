@@ -84,11 +84,23 @@
     if (r) St.setLoy(name, /投降|被擒/.test(how || '') ? 45 : 70);
     return r;
   };
+  // 賞賜：價錢跟著主角等級漲（10 級 250、30 級 1450、60 級 5500、90 級 12250 金）
+  St.giftCost = function () { var l = real().lvl || 1; return Math.round(100 + l * l * 1.5); };
   St.reward = function (n) {
     if (St.loy(n) >= 100) return false;
-    if (!pay(100, '賞賜')) return false;
+    var c = St.giftCost(); if (!pay(c, '賞賜')) return false;
     St.setLoy(n, St.loy(n) + 12);
-    G.msg('賞賜 ' + n + ' 百金，' + n + ' 感激涕零（忠誠 ' + St.loy(n) + '）', '#e0d0a0'); save(); return true;
+    G.msg('賞賜 ' + n + ' ' + c + ' 金，' + n + ' 感激涕零（忠誠 ' + St.loy(n) + '）', '#e0d0a0'); save(); return true;
+  };
+  // 全體賞賜：忠誠沒滿的每人一份；錢不夠就從忠誠最低的開始賞，能賞幾個算幾個
+  St.rewardAll = function () {
+    var o = O.ensure(real()), c = St.giftCost(), list = o.have.filter(function (n) { return St.loy(n) < 100; }).sort(function (a, b) { return St.loy(a) - St.loy(b); });
+    if (!list.length) { G.msg('大家的忠誠都滿了', '#c0b090'); return 0; }
+    var h = real(), n = Math.min(list.length, Math.floor(h.gold / c));
+    if (!n) { G.msg('金幣不夠：全體賞賜每人要 ' + c + ' 金', '#ff8080'); return 0; }
+    h.gold -= n * c; list.slice(0, n).forEach(function (m) { St.setLoy(m, St.loy(m) + 12); });
+    G.msg('全體賞賜：' + n + ' 名武將各得 ' + c + ' 金（共 ' + n * c + ' 金），忠誠 +12' + (n < list.length ? '；錢不夠，還有 ' + (list.length - n) + ' 人沒賞到' : ''), '#e0d0a0');
+    G.refresh && G.refresh(); save(); return n;
   };
   function leave(n) {
     var h = real(), o = O.ensure(h), q = Q();

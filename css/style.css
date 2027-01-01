@@ -571,3 +571,8 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 #offdetail .odsk { flex: 1; background: #2a241d; border: 1px solid #4a3e30; color: #d8ccb0; border-radius: 3px; padding: 2px 3px; font-size: 11px; cursor: pointer; white-space: nowrap; overflow: hidden; }
 #offdetail .odsk small { margin-left: 3px; color: #8a8068; } #offdetail .odsk.got { border-color: #a89060; background: #3a3024; } #offdetail .odsk.got small { color: #f0d080; }
 #offdetail .odsk:not([disabled]):hover { border-color: #e0c070; }
+.otools { display: flex; gap: 6px; align-items: center; margin: 4px 0 6px; flex-wrap: wrap; }
+.otools input, .otools select { background: #2a241d; border: 1px solid #6a5a40; color: #e8dcc0; border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.otools input { width: 180px; }
+.otools button { background: #3a3026; border: 1px solid #7a6a4a; color: #e8dcc0; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+.otools button[disabled] { opacity: .4; cursor: default; }
