@@ -6,7 +6,7 @@
   var G = S.G, Rd = S.Render;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view');
-  var INV_MAX = 200, STASH_MAX = 2000, STASH_PAGE = 80, SLOTS = 12;
+  var INV_MAX = 1000, STASH_MAX = 2000, STASH_PAGE = 80, SLOTS = 12;
 
   // ======================= 存檔 =======================
   function key(slot) { return 'sgcq3d-slot-' + slot; }
@@ -854,7 +854,7 @@
     html += '</div></div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
     html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (S.market() ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + sellBox('inv', '（背包）') + '<div class="bag">';
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-inv="' + i + '"'); });
-    if (viewPlain('inv')) for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
+    if (viewPlain('inv')) for (var k = h.inv.length, kEnd = Math.min(INV_MAX, Math.max(200, Math.ceil((h.inv.length + 1) / 10) * 10 + 20)); k < kEnd; k++) html += '<div class="cell empty"></div>';
     html += '</div>';
     return html;
   }

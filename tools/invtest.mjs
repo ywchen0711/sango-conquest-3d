@@ -1,0 +1,27 @@
+// 山寨與山洞：隨機據點、高等級菁英、寶箱要剿平才打得開、洞口進出、剿平賞賜、城門的路沒被擋住。node tools/lairtest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(800);
+await ev(() => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.lvl = 30; S.startGame(11, h); });
+await wait(1500);
+const r = await ev(async () => { const S = Sango, G = S.G, h = G.hero; h.inv.length = 0; for (let i = 0; i < 995; i++) h.inv.push(S.makeItem(30, 'magic', { plain: 1 }));
+  const max = G.api.INV_MAX; let ok5 = 0; for (let i = 0; i < 8; i++) if (G.api.putItem(h.inv, S.makeItem(30, 'magic', { plain: 1 }), max)) ok5++;
+  G.save(); const t0 = performance.now(); G.api.open('inv'); await new Promise(r => setTimeout(r, 300)); const ms = Math.round(performance.now() - t0);
+  const title = [...document.querySelectorAll('h2')].map(e => e.textContent).find(t => /背包/.test(t)); return { max, len: h.inv.length, ok5, title, ms, cells: document.querySelectorAll('.bag .cell').length }; });
+ok(r.max === 1000 && r.len === 1000 && r.ok5 === 5 && /1000 \/ 1000/.test(r.title), 'bag holds 1000 items ' + JSON.stringify(r));
+await page.reload(); await wait(1500);
+ok(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
+await b.close();
