@@ -84,7 +84,7 @@
   };
   S.loadSlot = function (slot) { try { return capReq(JSON.parse(S.storeGet(key(slot)))); } catch (e) { return null; } };
   // 共用寶箱：所有存檔共用，存在 localStorage 'abyss-shared'
-  var SHARED_KEY = 'sgcq3d-shared', SHARED_MAX = 1000;
+  var SHARED_KEY = 'sgcq3d-shared', SHARED_MAX = 2000;
   function sharedBox() {
     if (!G.shared) { try { G.shared = compact(capReq(JSON.parse(S.storeGet(SHARED_KEY)) || [])); } catch (e) { G.shared = []; } }
     return G.shared;
