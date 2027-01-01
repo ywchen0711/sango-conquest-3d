@@ -14,7 +14,7 @@
   'use strict';
   var G = S.G, O = S.Off;
   if (!O || !O.profile) return;
-  var GS = S.GenStat = { DMK: 1.4, HITS: 12, on: true, TAL: { dmg: 0.015, hp: 0.01, lead: 0.005 } };
+  var GS = S.GenStat = { DMK: 1.4, HITS: 12, FOE_HP: 4, on: true, TAL: { dmg: 0.015, hp: 0.01, lead: 0.005 } };
 
   function hash(s) { var n = 2166136261; for (var i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619) >>> 0; return n; }
   // 體力：武將資料裡沒有，依武力、統率與名字固定算出（30～99）
@@ -158,8 +158,11 @@
     var L = X.sh.lv, bd = GS.Bd(L), R = X.R, red = 1 - Math.min(0.75, R.def / (R.def + 40 + L * 12));
     return { X: X, hp: GS.HITS * bd * red * X.hp, dmg: bd * X.dmg, def: X.sh.def, res: Object.assign({}, X.sh.res), gst: gstOf(X.sh), lv: L };
   };
+  // 敵方武將生命 ×4：主角加上 4 名武將一起打，同級武將才不會被秒殺（傷害不變）
   function put(e, c) {
     var r = e.maxHp ? e.hp / e.maxHp : 1;
+    var foeK = e.side != null && e.side !== 0 && e !== G.me ? GS.FOE_HP : 1;
+    c = Object.assign({}, c, { hp: c.hp * foeK });
     e.maxHp = c.hp; e.hp = Math.max(1, c.hp * Math.min(1, r || 1)); e.dmg = c.dmg; e.def = c.def; e.res = c.res; e.gst = c.gst; e._gsX = { hp: c.X.hp, dmg: c.X.dmg }; e.lvl = c.lv;
   }
   GS.apply = function (e, name, lv) {

@@ -627,3 +627,47 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 #siegehud { pointer-events: auto; }
 #siegehud .shx { float: right; margin: -2px -6px 0 8px; background: none; border: 1px solid rgba(176,140,100,.45); color: #d8c8a0; border-radius: 3px; font-size: 11px; line-height: 14px; padding: 0 5px; cursor: pointer; }
 #siegehud.mini { padding: 2px 8px; } #siegehud.mini .mbar { width: 90px; } #siegehud.mini .shx { float: none; margin: 0 0 0 6px; }
+/* 武將個性：特性、專屬招式、羈絆 */
+.pinfo { margin: 6px 0 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pinfo > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.pinfo > div > b { color: #c8b48a; min-width: 60px; font-weight: normal; }
+.ptr, .psig, .pbond, .priv { display: inline-flex; gap: 5px; align-items: baseline; padding: 2px 8px; border-radius: 4px; border: 1px solid #6a5e48; background: rgba(80,70,50,.35); color: #e8dcc0; }
+.ptr small, .psig small, .pbond small { color: #b0a488; font-size: 11.5px; }
+.psig { border-color: #9a7a4a; color: #f0d090; }
+.pbond.on { border-color: #7a9a6a; background: rgba(80,110,70,.35); color: #d8f0c8; }
+.priv { border-color: #8a5a4a; color: #f0b8a0; }
+.pact { margin: 2px 0 6px; color: #c8e0b0; font-size: 12.5px; }
+.pparty { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; }
+.pparty > b { color: #c8b48a; font-weight: normal; }
+.pparty .none { color: #9a8e78; }
+.pparty .pnear { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; opacity: .8; }
+/* 收藏冊 */
+#codex { position: fixed; inset: 0; z-index: 73; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+#codex[hidden] { display: none; }
+#codex .cdbox { width: min(1080px, 96vw); max-height: 88vh; overflow-y: auto; background: rgba(30,26,21,.98); border: 1px solid #a08a5a; border-radius: 8px; padding: 12px 16px; color: #e0d4b8; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+#codex h3 { margin: 0 0 8px; color: #f0d890; display: flex; align-items: baseline; gap: 10px; } #codex h3 small { color: #c8bca0; font-size: 13px; font-weight: normal; flex: 1; }
+#codex h3 .x { background: none; border: 0; color: #c0b090; font-size: 18px; cursor: pointer; }
+#codex h4 { margin: 12px 0 6px; color: #d8c090; font-weight: normal; } #codex h4 small { color: #a89c80; }
+.cdgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.cdc { border: 1px dashed #5a5040; border-radius: 5px; padding: 5px 7px; color: #7a7060; display: flex; flex-direction: column; min-height: 38px; }
+.cdc b { font-weight: normal; font-size: 13px; } .cdc small { font-size: 11px; color: #8a8070; }
+.cdc.got { border-style: solid; }
+.cdc.got.u { border-color: #a88a4a; color: #e0c080; background: rgba(120,95,50,.22); }
+.cdc.got.g { border-color: #9a7a5a; color: #f0d8a8; background: rgba(110,80,60,.22); }
+.cdc.seen { color: #b0a488; border-color: #6a6050; }
+.cdsets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.cdset { border: 1px solid #4a5a44; border-radius: 5px; padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.cdset b { flex-basis: 100%; font-weight: normal; color: #a8c098; font-size: 13px; } .cdset b small { color: #7a8a70; }
+.cdset span { font-size: 11.5px; color: #6a7260; border: 1px dashed #4a5444; border-radius: 3px; padding: 0 5px; }
+.cdset span.got { color: #b8e0a0; border-style: solid; border-color: #6a8a5a; }
+.cdset.full { border-color: #8aaa6a; background: rgba(80,110,60,.18); }
+.cdfoot { color: #a89c80; font-size: 12px; margin-top: 10px; }
+/* 掉寶演出 */
+#lootflash { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0; }
+#lootflash.on { animation: lootfl .9s ease-out; }
+@keyframes lootfl { 0% { opacity: 1; } 100% { opacity: 0; } }
+#lootban { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); pointer-events: none; z-index: 41; text-align: center; opacity: 0; text-shadow: 0 2px 6px #000; }
+#lootban small { display: block; color: #d8c8a0; font-size: 14px; letter-spacing: 4px; }
+#lootban b { display: block; font-size: 28px; font-weight: bold; }
+#lootban.on { animation: lootbn 2.1s ease-out; }
+@keyframes lootbn { 0% { opacity: 0; transform: translateX(-50%) scale(1.4); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }

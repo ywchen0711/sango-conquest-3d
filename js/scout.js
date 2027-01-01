@@ -171,6 +171,7 @@
   SC.inspectHtml = function (r) {
     var e = r.e, h = G.hero, st = G.st || {};
     var s = '<div class="scbox scin"><h3>' + esc(r.n) + ' <small>' + r.role.t + '・' + (r.cls || '') + '・' + r.lv + ' 級' + (r.lv !== h.lvl ? '（你 ' + h.lvl + ' 級）' : '') + '</small><button class="x" data-scix>✕</button></h3>';
+    if (S.Persona) { var here = {}; (G.L ? G.L.ents : []).forEach(function (o) { if (!o.dead && (o.side === 0) === (e.side === 0) && S.Persona.gname(o)) here[S.Persona.gname(o)] = 1; }); s += S.Persona.infoHtml(r.n, here) + (e._bond ? '<p class="pact">目前發動的羈絆：' + e._bond.names.join('、') + '（傷害 +' + e._bond.dmg + '%、受傷 −' + e._bond.red + '%）</p>' : ''); }
     // 戰場數值 vs 你
     var g = e.gst || {}, res = e.res || {};
     s += '<table class="sctab scvs"><thead><tr><th></th><th>生命</th><th>每下傷害</th><th>防禦</th><th>致命一擊</th><th>格擋</th><th>閃避</th><th>抗性 火／冰／電／毒</th></tr></thead><tbody>' +

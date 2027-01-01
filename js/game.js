@@ -514,6 +514,7 @@
       if (!L.solid(px, py) && hAt(px, py) === h0 && clearLine(L, x, y, px, py)) { spot = { x: px, y: py }; break; }
     }
     if (!spot) spot = { x: x, y: y };
+    if (S.onDrop && !it._own) { try { it = S.onDrop(L, it) || it; } catch (e) { console.error(e); } }
     L.items.push({ it: it, x: spot.x, y: spot.y });
     if (!it.potion && it.q !== 'normal') sound('loot_' + it.q, G.me);
   }
@@ -847,7 +848,9 @@
     if (!L || !me) return;
     G.time = (G.time || 0) + dt;
     if (G.timers && G.timers.length) {
-      G.timers = G.timers.filter(function (tm) { tm.t -= dt; if (tm.t <= 0) { tm.fn(); return false; } return true; });
+      var cur = G.timers; G.timers = [];                 // 計時器裡又排的新計時器放進新陣列，不會被 filter 的結果蓋掉
+      var keep = cur.filter(function (tm) { tm.t -= dt; if (tm.t <= 0) { try { tm.fn(); } catch (err) { console.error(err); } return false; } return true; });
+      G.timers = keep.concat(G.timers);
     }
     if (!L.town) populate(L);
     if (S.Events) S.Events.update(L, dt);

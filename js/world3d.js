@@ -320,7 +320,9 @@
         if (sp3 && B.itemModel) { // 掉在地上的裝備就是它本身的 3D 模型，底下一圈品質色的光
           m = new T.Group(); var im = B.itemModel(sp3); im.scale.setScalar(.42); im.position.y = .45; m.add(im);
           var qc = S.itemColor ? S.itemColor(it.it) : '#c8c0a8'; var dk = new T.Mesh(new T.CylinderGeometry(.32, .32, .03, 20), new T.MeshBasicMaterial({ color: qc && qc[0] === '#' ? qc : '#c8c0a8', transparent: true, opacity: .55 })); m.add(dk);
-          m.traverse(function (o) { if (o.isMesh) o.castShadow = true; }); itemM.set(it, m); scene.add(m);
+          m.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+          var qq = it.it.q; if (qq === 'unique' || qq === 'set' || qq === 'rare') { var ph = qq === 'rare' ? 2.2 : 6, pc = new T.Mesh(new T.CylinderGeometry(qq === 'rare' ? .05 : .09, qq === 'rare' ? .14 : .26, ph, 12, 1, true), new T.MeshBasicMaterial({ color: qc && qc[0] === '#' ? qc : '#c8c0a8', transparent: true, opacity: qq === 'rare' ? .22 : .38, depthWrite: false, side: T.DoubleSide })); pc.position.y = ph / 2; pc.userData.pillar = 1; m.add(pc); }
+          itemM.set(it, m); scene.add(m);
         } else {
         if (!it.gold) { var ic = S.itemColor ? S.itemColor(it.it) : '#c8c0a8'; b.add('box', '#6a5a44', 0, 0, 0, .34, .26, .26); b.add('box', ic && ic[0] === '#' ? ic : '#c8c0a8', 0, .26, 0, .22, .08, .2, 0, { glow: .35 }); }
         m = b.build(); itemM.set(it, m); scene.add(m);
