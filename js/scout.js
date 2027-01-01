@@ -78,22 +78,108 @@
       '<span class="sp"></span>排序 ' + Object.keys(SORTS).map(function (k) { return '<button data-scsort="' + k + '" class="' + (SC.sort === k ? 'on' : '') + '">' + SORTS[k][0] + (SC.sort === k ? (SC.desc ? '▼' : '▲') : '') + '</button>'; }).join('') + '</div>';
     if (!rows.length) s += '<p class="scnone">斥候沒有發現' + (SC.tab === 'all' ? '' : TABS[SC.tab]) + '武將。</p>';
     else {
-      s += '<table class="sctab"><thead><tr><th>武將</th><th>身分</th><th>職業</th><th>等級</th><th>武</th><th>智</th><th>體</th><th>統</th><th>生命</th><th>傷害</th><th>防禦</th><th>致命／格擋／閃避</th><th>對你</th><th>距離</th></tr></thead><tbody>';
+      s += '<table class="sctab"><thead><tr><th>武將</th><th>身分</th><th>職業</th><th>等級</th><th>武</th><th>智</th><th>體</th><th>統</th><th>生命</th><th>傷害</th><th>防禦</th><th>致命／格擋／閃避</th><th>強在哪</th><th>對你</th><th>距離</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         var gap = r.lv - h.lvl, lvc = gap >= 10 ? 'sc-d3' : gap >= 4 ? 'sc-d2' : gap <= -8 ? 'sc-lo' : '';
-        s += '<tr class="sc-' + r.role.k + (r.awake ? '' : ' sc-sleep') + '"><td><b>' + r.n + '</b></td><td>' + r.role.t + '</td><td>' + r.cls + '</td>' +
+        s += '<tr data-scn="' + esc(r.n) + '" title="點一下看裝備、技能樹與強在哪" class="sc-' + r.role.k + (r.awake ? '' : ' sc-sleep') + '"><td><b>' + r.n + '</b></td><td>' + r.role.t + '</td><td>' + r.cls + '</td>' +
           '<td class="' + lvc + '">' + r.lv + (gap ? '<small>（' + (gap > 0 ? '+' : '') + gap + '）</small>' : '') + '</td>' +
           ['w', 'z', 'v', 't'].map(function (k) { return '<td class="' + col(r[k]) + '">' + (r[k] == null ? '—' : r[k]) + '</td>'; }).join('') +
           '<td>' + fmt(r.hp) + '/' + fmt(r.maxHp) + '</td><td>' + fmt(r.dmg) + '</td><td>' + fmt(r.def) + '</td>' +
           '<td>' + Math.round(r.crit) + '%／' + Math.round(r.block) + '%／' + Math.round(r.dodge) + '%</td>' +
+          '<td class="sc-why">' + mainCause(r) + '</td>' +
           '<td>' + (r.role.k === 'ally' ? '—' : danger(r) + '<small> 他 ' + (r.hits > 99 ? '99+' : Math.ceil(r.hits)) + ' 下打倒你、你約 ' + (r.secs > 999 ? '999+' : Math.ceil(r.secs)) + ' 秒打倒他</small>') + '</td>' +
           '<td>' + Math.round(r.dist) + '</td></tr>';
       });
       s += '</tbody></table>';
     }
-    s += '<p class="scfoot">能力：90 以上金色、75 以上淡金、50 以下灰色。等級差 +4 以上橙色、+10 以上紅色。「對你」是用你現在的生命、防禦、武器傷害估算（不算技能與藥水）。按 J 或 Esc 關閉。</p></div>';
+    s += '<p class="scfoot">能力：90 以上金色、75 以上淡金、50 以下灰色。等級差 +4 以上橙色、+10 以上紅色。點一列可以看他的裝備、技能樹分布，以及強在哪。「對你」是用你現在的生命、防禦、武器傷害估算（不算技能與藥水）。按 J 或 Esc 關閉。</p></div>';
     return s;
   };
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var GSX = function (n, lv) { return S.GenStat && S.GenStat.explain && isRosterName(n) ? S.GenStat.explain(n, lv) : null; };
+  var PARTS = [['attr', '屬性'], ['tal', '天賦'], ['gear', '裝備'], ['skill', '技能'], ['para', '巔峰']];
+  function mainCause(r) {
+    if (r.e.ancient) return '<small>上古固定強度</small>';
+    var x = null; try { x = GSX(r.n, r.lv); } catch (err) { console.error(err); } if (!x) return '';
+    var best = null;
+    PARTS.forEach(function (p) { ['d', 'h'].forEach(function (k) { var v = x[p[0]][k]; if (v > 1.05 && (!best || v > best.v)) best = { p: p[1], k: k, v: v }; }); });
+    var tot = x.total.d * x.total.h;
+    return (best ? best.p + (best.k === 'd' ? ' 傷' : ' 命') + '×' + best.v.toFixed(1) : '<small>沒有特別</small>') + ' <small>（總 ×' + Math.sqrt(tot).toFixed(1) + '）</small>';
+  }
+  function mul(v) { var c = v >= 1.5 ? 'sc-d3' : v >= 1.1 ? 'sc-d2' : v <= 0.9 ? 'sc-lo' : ''; return '<td class="' + c + '">×' + v.toFixed(2) + '</td>'; }
+  function pct(v) { var p = Math.round((v - 1) * 100); return p ? (p > 0 ? '+' : '') + p + '%' : ''; }
+  SC.inspectHtml = function (r) {
+    var e = r.e, h = G.hero, st = G.st || {};
+    var s = '<div class="scbox scin"><h3>' + esc(r.n) + ' <small>' + r.role.t + '・' + (r.cls || '') + '・' + r.lv + ' 級' + (r.lv !== h.lvl ? '（你 ' + h.lvl + ' 級）' : '') + '</small><button class="x" data-scix>✕</button></h3>';
+    // 戰場數值 vs 你
+    var g = e.gst || {}, res = e.res || {};
+    s += '<table class="sctab scvs"><thead><tr><th></th><th>生命</th><th>每下傷害</th><th>防禦</th><th>致命一擊</th><th>格擋</th><th>閃避</th><th>抗性 火／冰／電／毒</th></tr></thead><tbody>' +
+      '<tr><td><b>' + esc(r.n) + '</b></td><td>' + fmt(e.maxHp) + '</td><td>' + fmt(e.dmg) + '</td><td>' + fmt(e.def) + '</td><td>' + Math.round(g.crit || 0) + '%</td><td>' + Math.round(g.block || 0) + '%</td><td>' + Math.round(g.dodge || 0) + '%</td><td>' + [res.fire, res.cold, res.light, res.poison].map(function (v) { return Math.round(v || 0); }).join('／') + '</td></tr>' +
+      '<tr class="sc-ally"><td><b>你</b></td><td>' + fmt(G.me ? G.me.maxHp : st.lifeMax) + '</td><td>' + fmt(((st.wmin || 0) + (st.wmax || 0)) / 2) + '<small>（武器）</small></td><td>' + fmt(st.def) + '</td><td>' + Math.round(st.crit || 0) + '%</td><td>' + Math.round(st.block || 0) + '%</td><td>' + Math.round(st.dodge || 0) + '%</td><td>' + [st.resFire, st.resCold, st.resLight, st.resPoison].map(function (v) { return Math.round(v || 0); }).join('／') + '</td></tr></tbody></table>';
+    if (r.role.k !== 'ally') s += '<p class="scsum">' + danger(r) + '：他大約 ' + (r.hits > 99 ? '99+' : Math.ceil(r.hits)) + ' 下打倒你；你大約要 ' + (r.secs > 999 ? '999+' : Math.ceil(r.secs)) + ' 秒打倒他。</p>';
+    if (e.ancient) {
+      var T = S.Ancient && S.Ancient.TIER[e.ancient] || {}, QN = { normal: '白裝', magic: '藍裝', rare: '黃裝', unique: '暗金' };
+      s += '<h4>上古強度</h4><p class="scsum">上古的神獸與古將不穿一般裝備、不點技能樹：強度固定對照「' + (T.lv || 99) + ' 級、一身' + (QN[T.q] || T.q || '') + '（物品等級 ' + (T.il || '') + '）' + (T.para && Object.keys(T.para).length ? '、巔峰 ' + Object.keys(T.para).map(function (k) { return k + ' ' + T.para[k]; }).join('、') : '') + '」的主角：生命 = 那樣的主角要打 45 秒，每下傷害 = 那樣的主角生命的 18%。第 6 階最強，要巔峰 200 加上超級裝備。</p></div>';
+      return s;
+    }
+    var x = null; try { x = GSX(r.n, r.lv); } catch (err) { console.error(err); }
+    if (!x) return s + '<p class="scnone">斥候打聽不到這名武將的細節。</p></div>';
+    // 強在哪
+    var Bd = S.GenStat.Bd, lvF = Bd(r.lv) / Bd(h.lvl);
+    s += '<h4>強在哪 <small>跟同職業、同等級、一身白裝的標準武將比；相乘就是總倍率</small></h4>';
+    s += '<table class="sctab scwhy"><thead><tr><th></th>' + PARTS.map(function (p) { return '<th>' + p[1] + '</th>'; }).join('') + '<th>合計</th></tr></thead><tbody>' +
+      [['d', x.caster ? '法術傷害' : '傷害'], ['h', '生命'], ['f', '防禦']].map(function (k) {
+        return '<tr><td>' + k[1] + '</td>' + PARTS.map(function (p) { return mul(x[p[0]][k[0]]); }).join('') + mul(x.total[k[0]]) + '</tr>';
+      }).join('') + '</tbody></table>';
+    var sh = x.sh, notes = [];
+    notes.push('等級 ' + r.lv + (r.lv > h.lvl ? '，比你高 ' + (r.lv - h.lvl) + ' 級：基礎傷害與生命約是你這級的 ×' + lvF.toFixed(2) : r.lv < h.lvl ? '，比你低 ' + (h.lvl - r.lv) + ' 級（×' + lvF.toFixed(2) + '）' : ''));
+    notes.push('屬性：武力 ' + sh.w + '（主屬性）、體力 ' + sh.v + '、智力 ' + sh.z + '（精力）、統率 ' + sh.t + '（防禦 +' + Math.round(sh.t * 0.8) + '%、格擋、抗性）');
+    notes.push('天賦：' + (x.caster ? '智力 ' + sh.z : '武力 ' + sh.w) + ' → 傷害 ×' + x.tal.d.toFixed(2) + '；體力 ' + sh.v + '、統率 ' + sh.t + ' → 生命 ×' + x.tal.h.toFixed(2));
+    if (sh.para) notes.push('巔峰等級 ' + sh.para + '（跟你一樣，平均分配）');
+    s += '<ul class="scnotes">' + notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul>';
+    // 裝備
+    s += '<h4>裝備 <small>' + (sh.own ? '我軍武將穿的是真的裝備' : '斥候看到的裝備（同職業、同品質穿同一種）') + '；右邊是拿掉這件（換回白裝）會少多少；滑鼠移上去看詞綴</small></h4><div class="sceq">';
+    var byS = {}; x.items.forEach(function (i) { byS[i.slot] = i; });
+    S.SLOT_KEYS.forEach(function (sl) {
+      var i = byS[sl], it = i && i.it;
+      s += '<div class="sceqs"><b>' + (S.SLOTS[sl] || sl) + '</b>' + (it ? '<span data-scit="' + sl + '" style="color:' + S.itemColor(it) + '">' + esc(S.itemName(it)) + '</span><small>物品等級 ' + (it.ilvl || it.lvl || 1) + '　' +
+        [['d', '傷'], ['h', '命'], ['f', '防']].map(function (k) { var v = pct(i[k[0]]); return v ? k[1] + ' ' + v : ''; }).filter(Boolean).join('　') + '</small>' : '<span class="sc-lo">（空）</span>') + '</div>';
+    });
+    s += '</div>';
+    // 技能樹
+    var P = O.profile(r.n), C = S.CLASSES[sh.cls], ids = S.CLASS_SKILLS[sh.cls] || [], sk = (P && P.sk) || {}, tot = 0;
+    ids.forEach(function (id) { tot += sk[id] || 0; });
+    s += '<h4>技能樹 <small>共 ' + tot + ' 點；技能效果照主角公式算，再壓到 0.35 次方（技能 傷×' + x.skill.d.toFixed(2) + '、命×' + x.skill.h.toFixed(2) + '）</small></h4><div class="sctrees">';
+    var tsum = function (ti) { return ids.reduce(function (a, id) { return a + (S.SKILLS[id].tree === ti ? sk[id] || 0 : 0); }, 0); };
+    (C.trees || []).map(function (tn, ti) { return ti; }).sort(function (a, b) { return tsum(b) - tsum(a) || a - b; }).forEach(function (ti) {
+      var tn = C.trees[ti];
+      var mine = ids.filter(function (id) { return S.SKILLS[id].tree === ti; }), sum = mine.reduce(function (a, id) { return a + (sk[id] || 0); }, 0);
+      var got = mine.filter(function (id) { return sk[id]; }).sort(function (a, b) { return sk[b] - sk[a]; });
+      s += '<div class="sctree' + (sum ? ' has' : '') + '"><b>' + tn + ' <small>' + sum + ' 點</small></b><div class="sctbar"><i style="width:' + (tot ? Math.round(sum / tot * 100) : 0) + '%"></i></div>' +
+        (got.length ? got.map(function (id) { var K = S.SKILLS[id]; return '<span class="scsk" title="' + esc(K.name + '（' + ({ passive: '被動', buff: '增益', aura: '光環' }[K.type] || '主動') + '）') + '">' + K.name + ' <small>' + sk[id] + '</small></span>'; }).join('') : '<span class="sc-lo">沒有點</span>') + '</div>';
+    });
+    s += '</div></div>';
+    return s;
+  };
+  var insp = null;
+  SC.inspect = function (name) {
+    var r = SC.list().filter(function (x) { return x.n === name; })[0]; if (!r) return;
+    insp = r;
+    var el = document.getElementById('scinsp');
+    if (!el) { el = document.createElement('div'); el.id = 'scinsp'; document.body.appendChild(el); }
+    el.innerHTML = SC.inspectHtml(r); el.hidden = false;
+  };
+  SC.closeInspect = function () { var el = document.getElementById('scinsp'); if (el) el.hidden = true; insp = null; hideT(); };
+  function hideT() { var t = document.getElementById('tip'); if (t) t.hidden = true; }
+  document.addEventListener('mouseover', function (ev) {
+    var t = ev.target.closest && ev.target.closest('#scinsp [data-scit]'), tip = document.getElementById('tip');
+    if (!t || !insp || !tip) { if (tip && ev.target.closest && ev.target.closest('#scinsp')) tip.hidden = true; return; }
+    var x = GSX(insp.n, insp.lv), it = x && x.sh.h.equip[t.dataset.scit]; if (!it) return;
+    tip.innerHTML = S.itemTooltip(it, G.hero); tip.hidden = false;
+    var rc = tip.getBoundingClientRect(), px = ev.clientX + 16, py = ev.clientY + 12;
+    if (px + rc.width > innerWidth - 8) px = ev.clientX - rc.width - 16; if (py + rc.height > innerHeight - 8) py = Math.max(8, innerHeight - rc.height - 8);
+    tip.style.left = px + 'px'; tip.style.top = py + 'px'; tip.style.zIndex = 90;
+  });
   var tk = null;
   SC.open = function () {
     var el = document.getElementById('scout');
@@ -101,16 +187,17 @@
     el.innerHTML = SC.html(); el.hidden = false;
     clearInterval(tk); tk = setInterval(function () { var x = document.getElementById('scout'); if (!x || x.hidden) { clearInterval(tk); return; } var sc = x.querySelector('.scbox'), top = sc ? sc.scrollTop : 0; x.innerHTML = SC.html(); var nb = x.querySelector('.scbox'); if (nb) nb.scrollTop = top; }, 1000);
   };
-  SC.close = function () { var el = document.getElementById('scout'); if (el) el.hidden = true; clearInterval(tk); };
+  SC.close = function () { var el = document.getElementById('scout'); if (el) el.hidden = true; clearInterval(tk); SC.closeInspect(); };
   SC.toggle = function () { var el = document.getElementById('scout'); if (el && !el.hidden) SC.close(); else SC.open(); };
   SC.isOpen = function () { var el = document.getElementById('scout'); return !!(el && !el.hidden); };
 
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target : null; if (!t) return;
     if (t.closest('#btn-scout')) { SC.toggle(); return; }
+    var ib = t.closest('#scinsp'); if (ib) { if (t.id === 'scinsp' || t.closest('[data-scix]')) SC.closeInspect(); return; }
     var box = t.closest('#scout'); if (!box) return;
     var b = t.closest('button');
-    if (!b) { if (t.id === 'scout') SC.close(); return; }
+    if (!b) { var tr = t.closest('tr[data-scn]'); if (tr) { SC.inspect(tr.dataset.scn); return; } if (t.id === 'scout') SC.close(); return; }
     if (b.hasAttribute('data-scx')) { SC.close(); return; }
     if (b.dataset.sctab) SC.tab = b.dataset.sctab;
     if (b.dataset.scsort) { if (SC.sort === b.dataset.scsort) SC.desc = !SC.desc; else { SC.sort = b.dataset.scsort; SC.desc = true; } }
@@ -120,7 +207,7 @@
     if (!G.hero || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
     var gm = document.getElementById('game'); if (gm && gm.hidden) return;
     if (ev.key === 'j' || ev.key === 'J') SC.toggle();
-    else if (ev.key === 'Escape' && SC.isOpen()) SC.close();
+    else if (ev.key === 'Escape') { var ie = document.getElementById('scinsp'); if (ie && !ie.hidden) SC.closeInspect(); else if (SC.isOpen()) SC.close(); }
   });
   // 斥候回報的訊息後面提示可以按 J
   var msg0 = G.msg;

@@ -75,7 +75,7 @@
     var skF = dps0 > 0 ? Math.pow(dps / dps0, 0.35) : 1, lifeF = s0.lifeMax > 0 ? Math.pow(st.lifeMax / s0.lifeMax, 0.35) : 1;
     var spellF = Math.pow((1 + (st.ene + st.spellPct + st.dmgPct) / 100) / (1 + (s0.ene + s0.spellPct + s0.dmgPct) / 100), 0.35);
     dps = dps0 * skF; st.lifeMax = Math.round(s0.lifeMax * lifeF); st._spell = (1 + (s0.ene + s0.spellPct + s0.dmgPct) / 100) * spellF;
-    var out = { name: name, lv: lv, cls: cls, w: w, z: z, v: v, t: t, st: st,
+    var out = { name: name, lv: lv, cls: cls, w: w, z: z, v: v, t: t, st: st, h: h, s0: s0, skF: skF, lifeF: lifeF, spellF: spellF, para: pl, own: own,
                 life: st.lifeMax, dps: dps, def: st.def, crit: st.crit, block: st.block, dodge: st.dodge, leech: st.leech,
                 res: { fire: st.resFire, cold: st.resCold, light: st.resLight, poison: st.resPoison } };
     GS._c[name] = { key: key, v: out };
@@ -109,6 +109,30 @@
     // 天賦：能力的差距直接乘上去（屬性加成是加法，差距會被稀釋）——武力（法術系看智力）每高於 70 一點傷害 +1.5%；體力每點生命 +1%、統率每點 +0.5%
     var key = caster ? sh.z : sh.w, tal = Math.max(0.35, 1 + (key - 70) * GS.TAL.dmg), talH = Math.max(0.5, (1 + (sh.v - 70) * GS.TAL.hp) * (1 + (sh.t - 70) * GS.TAL.lead));
     return { sh: sh, hp: sh.life / R.life * talH, dmg: dm * tal, R: R, tal: tal, talH: talH };
+  };
+  // 強在哪：把傷害／生命拆成 屬性、巔峰、裝備（每一件）、技能、天賦 幾個倍率（跟同職業、同等級、白裝的標準武將比）
+  var xC = {};
+  GS.explain = function (name, lv) {
+    var X = GS.ratio(name, lv); if (!X) return null;
+    var sh = X.sh, P = O.profile(name), caster = P && P.K && P.K.ai === 'caster', t = sh.t;
+    var k = name + '|' + sh.lv + '|' + (GS._c[name] && GS._c[name].key); if (xC[k]) return xC[k];
+    function met(st) { return { d: caster ? 1 + (st.ene + st.spellPct + st.dmgPct) / 100 : (st.wmin + st.wmax) / 2 * st.aps, h: st.lifeMax, f: st.def * (1 + t * 0.008) }; }
+    function stats(eq, para) { var hh = Object.assign({}, sh.h, { skills: {}, equip: eq, para: para }); return met(S.heroStats(hh)); }
+    var white = kit(sh.cls, sh.lv, function () { return 'normal'; }), R = X.R;
+    var wNo = stats(white, null), wPa = sh.h.para ? stats(white, sh.h.para) : wNo, full = stats(sh.h.equip, sh.h.para);
+    var Rm = { d: caster ? R.spell : R.dps, h: R.life, f: R.def };
+    function f(a, b) { return { d: a.d / Math.max(1e-9, b.d), h: a.h / Math.max(1e-9, b.h), f: a.f / Math.max(1e-9, b.f) }; }
+    var items = [];
+    S.SLOT_KEYS.forEach(function (sl) {
+      var it = sh.h.equip[sl]; if (!it) return;
+      var eq = Object.assign({}, sh.h.equip); eq[sl] = white[sl] || null;
+      var m = stats(eq, sh.h.para); items.push({ slot: sl, it: it, d: full.d / Math.max(1e-9, m.d), h: full.h / Math.max(1e-9, m.h), f: full.f / Math.max(1e-9, m.f) });
+    });
+    var out = { X: X, sh: sh, caster: caster,
+      attr: f(wNo, Rm), para: f(wPa, wNo), gear: f(full, wPa), skill: { d: caster ? sh.spellF : sh.skF, h: sh.lifeF, f: 1 },
+      tal: { d: X.tal, h: X.talH, f: 1 }, total: { d: X.dmg, h: X.hp, f: sh.def / Math.max(1, R.def) }, items: items };
+    var ks = Object.keys(xC); if (ks.length > 200) delete xC[ks[0]];
+    return (xC[k] = out);
   };
   function gstOf(sh) { return { crit: sh.crit, block: Math.min(GS.CAP.block, sh.block), dodge: Math.min(GS.CAP.dodge, sh.dodge), leech: sh.leech }; }
   // 所有武將（敵我）共用的戰場換算：
