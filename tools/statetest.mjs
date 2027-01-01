@@ -56,4 +56,12 @@ const o1 = await ev(() => { const el = document.getElementById('offpanel'); retu
 ok(o1.loy && o1.bond >= 2 && o1.gift > 0, 'officer panel shows loyalty, bonds, reward ' + JSON.stringify(o1));
 await shot('st-off');
 ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
+// 駐守的所有武將都一起守：戰力依每人的職業、裝備、等級；戰報列出守將
+const gens_ok = g => /駐守的/.test(g.msg);
+const gd = await ev(() => { const S = Sango, G = S.G, C = S.Conq, St = S.State, O = S.Off, q = C.ensure(G.hero), Ga = S.Garrison; let k = C.mine(G.hero).find(c => c !== C.FACTIONS[q.fac].cap && c !== G.L.city); if (!k) { k = Object.keys(q.own).find(c => q.own[c] !== q.fac && c !== G.L.city); q.own[k] = q.fac; }
+  const d0 = St.defPow(k); const oq = O.ensure(G.hero); oq.post = oq.post || {}; const gens = oq.have.slice(0, 3); gens.forEach(n => oq.post[n] = k);
+  const d1 = St.defPow(k), per = gens.map(n => St.genPow(n)); const p = O.profRec(gens[0]); const g0 = St.genPow(gens[0]); p.lv += 20; const g1 = St.genPow(gens[0]); p.lv -= 20;
+  const msgs = []; const m0 = G.msg; G.msg = t => msgs.push(t); St.simDefense(Object.keys(C.FACTIONS).find(f => f !== q.fac), k, 0); G.msg = m0;
+  gens.forEach(n => delete oq.post[n]); return { d0, d1, per, sum: per.reduce((a, b) => a + b, 0), lvUp: g1 > g0, msg: msgs[0], log: q.simLog[q.simLog.length - 1].defs }; });
+ok(gd.d1 - gd.d0 === gd.sum && gd.per.length === 3 && gd.lvUp && gd.log.length === 3 && gens_ok(gd), 'all posted generals defend together, each by own level/gear ' + JSON.stringify(gd));
 await b.close();

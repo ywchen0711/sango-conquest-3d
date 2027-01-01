@@ -43,8 +43,14 @@
   St.defPow = function (k) {
     var q = Q(), h = real(), p = 60 + C.mine(h).length * 2 + Math.round((h.lvl || 1) / 2);
     if (k === C.FACTIONS[q.fac].cap) p += 30;
-    (S.Garrison ? S.Garrison.posted(k) : []).forEach(function (n) { var d = O.data(n); p += Math.round((d.t + d.w) / 5); });
+    (S.Garrison ? S.Garrison.posted(k) : []).forEach(function (n) { p += St.genPow(n); });
     return p;
+  };
+  // 一名駐守武將的守城戰力：武力、統率為底，再乘上他的職業、裝備、技能（攻擊×生命），以及他的等級
+  St.genPow = function (n) {
+    var d = O.data(n), base = ((d.t || 60) + (d.w || 60)) / 5, P = O.profile ? O.profile(n) : null, lvH = (real().lvl || 1);
+    var m = P ? Math.sqrt(P.hpMul * P.dmgMul) : 1, lf = P ? 0.6 + 0.4 * Math.min(1.5, P.lv / lvH) : 1;
+    return Math.round(base * m * lf);
   };
   St.atkPow = function (f, k) { return 25 + size(f) * 3 + Math.round(C.lvl(real(), k) / 3); };
   St.simDefense = function (f, tgt, roll) {
@@ -52,14 +58,14 @@
     var hold = D / (D + A); hold = Math.max(0.15, Math.min(0.92, hold));
     var safe = tgt === C.FACTIONS[q.fac].cap || (G.L && G.L.city === tgt) || C.mine(h).length < 2;
     var won = safe || (roll != null ? roll : Math.random()) < hold;
-    var tag = '（守 ' + D + ' 對 攻 ' + A + '）';
+    var tag = '（守 ' + D + ' 對 攻 ' + A + '）', defs = S.Garrison ? S.Garrison.posted(tgt) : [];
     if (won) G.msg('〔戰報〕' + C.facName(f) + ' 進攻 ' + C.cityName(tgt) + '，被' + (C.defBy ? C.defBy(tgt) : '我軍') + '擊退' + tag, '#a0c8a0');
     else {
       q.own[tgt] = f;
       G.msg('〔戰報〕' + C.facName(f) + ' 攻下了我軍的 ' + C.cityName(tgt) + tag + '：派武將駐守可以提高守城戰力', '#ff7060');
       C.hud && C.hud();
     }
-    q.simLog = (q.simLog || []).concat([{ m: q.month, f: f, city: tgt, D: D, A: A, won: won }]).slice(-12);
+    q.simLog = (q.simLog || []).concat([{ m: q.month, f: f, city: tgt, D: D, A: A, won: won, defs: defs }]).slice(-12);
     save();
     return won;
   };
@@ -164,7 +170,7 @@
     var q = Q(), h = real(), o = q.own[k], c = C.CITIES[k], s = '<h4>' + c.name + '<button class="x" data-px="1">✕</button></h4>';
     if (o === q.fac) {
       var p = S.Garrison ? S.Garrison.posted(k) : [];
-      s += '<p>我軍城池・守城戰力 ' + St.defPow(k) + (p.length ? '・駐守 ' + p.join('、') : '・沒有武將駐守') + '</p>';
+      s += '<p>我軍城池・守城戰力 ' + St.defPow(k) + (p.length ? '・駐守 ' + p.map(function (n) { return n + '（+' + St.genPow(n) + '）'; }).join('、') : '・沒有武將駐守') + '</p>';
       s += btn('data-go="' + k + '"', '傳送到此城', G.L && G.L.city === k ? '已經在這裡' : '我軍城池之間可以直接傳送', G.L && G.L.city === k);
       s += '<p class="hint">其他諸侯來攻時，電腦會比較雙方戰力決定勝敗。在武將面板把武將「駐守此城」可以提高守城戰力。</p>';
       return s;
@@ -201,7 +207,7 @@
   var html0 = C.mapHtml;
   C.mapHtml = function () {
     var s = html0.apply(this, arguments), q = Q(), lg = (q.simLog || []).slice(-3).reverse().map(function (e) {
-      return '<span class="dpf ' + (e.won ? 'pact' : 'war') + '">第 ' + e.m + ' 月・' + C.facName(e.f) + '攻' + C.cityName(e.city) + '・' + (e.won ? '守住' : '失守') + '</span>';
+      return '<span class="dpf ' + (e.won ? 'pact' : 'war') + '">第 ' + e.m + ' 月・' + C.facName(e.f) + '攻' + C.cityName(e.city) + '・' + (e.won ? '守住' : '失守') + (e.defs && e.defs.length ? '（' + e.defs.join('、') + ' 一同守城）' : '') + '</span>';
     }).join('');
     return s.replace('<p class="hint">', (lg ? '<div class="dplist"><b>戰報</b>' + lg + '</div>' : '') + '<p class="sthint">每月稅收 ' + St.income() + ' 金。點我軍的城可以前往；從相鄰的我軍城門走出去就能攻打敵城。</p><p class="hint">');
   };
