@@ -165,7 +165,7 @@
       }
       if (L && (L.city || L.ancRoom)) L.ents.forEach(function (e) {
         if (!e.ancient) return;
-        if (e.dead) { if (!e._aLoot) { e._aLoot = 1; loot(L, e); } return; }
+        if (e.dead) { if (!e._aLoot) { e._aLoot = 1; loot(L, e); if (L.ancRoom) { L.objs.push({ kind: 'cavein', anc: 'out', name: '離開' + L.areaName, x: Math.floor(e.x) + 0.5, y: Math.floor(e.y) + 2.5 }); G.msg('大殿中央出現了出口，撿完寶物走過去就能離開', '#d8c090'); } } return; }
         var f = e.fix; if (e.maxHp !== f.hp) { var r = e.hp / e.maxHp; e.maxHp = f.hp; e.hp = Math.max(1, f.hp * Math.min(1, r)); } if (e.dmg !== f.dmg) e.dmg = f.dmg; if (e.def !== f.def) e.def = f.def;
       });
     } catch (err) { console.error(err); }
@@ -206,7 +206,11 @@
   A.enter = function (gate) {
     var L0 = G.L, lair = gate.lair, who = A.of(L0.city); if (!who) return;
     var L = A.makeRoom(L0, lair); if (!L) return;
-    L.back = { L: L0, x: gate.x, y: gate.y + 1.2 };
+    // 回來時直接放在山洞外面（洞窟裡面四周是岩壁，只能靠洞口的傳送點出去，容易困住；自動練功也不會走那個傳送點）
+    var co = L0.objs.filter(function (o) { return o.kind === 'caveout' && o.to && Math.hypot(o.x - gate.x, o.y - gate.y) < ((lair && lair.r) || 8) + 4; })[0];
+    var bx = co ? co.to.x : gate.x, by = co ? co.to.y : gate.y + 1.2;
+    if (L0.dist) { var dd = L0.dist(Math.floor(bx), Math.floor(by)), reach = 0; for (var k = 0; k < dd.length && reach < 2000; k++) if (dd[k] > 0) reach++; if (reach < 2000 && L0.start) { bx = L0.start.x; by = L0.start.y; } }
+    L.back = { L: L0, x: bx, y: by };
     G.enter(L, L.start.x, L.start.y);
     var shd = document.getElementById('siegehud'); if (shd) shd.hidden = true;
     var wh = document.getElementById('where'); if (wh) wh.textContent = L.areaName;

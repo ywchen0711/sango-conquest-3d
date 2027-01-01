@@ -44,7 +44,8 @@ const a4 = await ev(async () => { const S = Sango, G = S.G, L = G.L, q = S.Conq.
 ok(a4.drops >= 4 && a4.gold > 0 && a4.kills === 1, 'beating an ancient drops lots of loot and first-kill gold ' + JSON.stringify(a4));
 const a45 = await ev(async () => { const S = Sango, G = S.G; const R = G.L; S.Auto.cfg().mode = 'farm'; S.Auto.toggle(true); await new Promise(r => setTimeout(r, 2500)); const st = S.Auto.state, still = G.L === R; S.Auto.toggle(false); return { st, still }; });
 ok(a45.still && /上古|離開秘境|撿|寶箱|戰鬥/.test(a45.st), 'auto mode inside the room challenges the ancient instead of leaving ' + JSON.stringify(a45));
-const a5 = await ev(async () => { const S = Sango, G = S.G, R = G.L, out = R.objs.find(o => o.kind === 'cavein' && o.anc === 'out'); G.interact(out); await new Promise(r => setTimeout(r, 500)); return { back: !!G.L.city, where: G.L.areaName }; });
+const a5 = await ev(async () => { const S = Sango, G = S.G, R = G.L, outs = R.objs.filter(o => o.kind === 'cavein' && o.anc === 'out'), out = outs[0]; G.interact(out); await new Promise(r => setTimeout(r, 500)); const L = G.L, d = L.dist(Math.floor(G.me.x), Math.floor(G.me.y)); let n = 0; for (let i = 0; i < d.length; i++) if (d[i] > 0) n++; return { back: !!G.L.city, where: G.L.areaName, hallExit: outs.length >= 2, reach: n }; });
+ok(a5.hallExit && a5.reach > 5000, 'after the kill an exit appears in the hall; leaving puts you outside the cave, not shut inside ' + JSON.stringify(a5));
 ok(a5.back, 'the exit returns to the city map ' + JSON.stringify(a5));
 await shot('ancient');
 // 遊俠模式
