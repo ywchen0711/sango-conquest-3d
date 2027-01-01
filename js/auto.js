@@ -41,7 +41,7 @@
     for (var i = 0; i < 3 && far.length; i++) { var s0 = far.splice(Math.floor(Math.random() * far.length), 1)[0], c = {}; for (var kk in s0) c[kk] = s0[kk]; c.mlvl = L.mlvl; L.spawns.push(c); }
   }
   // 太強的在野武將（高主角 8 級以上）沒被驚動就別去惹
-  function tooStrong(e, h) { return e.wild && !e.awake && e.wildLv > (h.lvl || 1) + 8; }
+  function tooStrong(e, h) { return !e.awake && (e.ancient || (e.wild && e.wildLv > (h.lvl || 1) + 8)); }   // 上古之主：沒被驚動就不去惹
   // ---- 在我方城池練功：開地圖 → 剿山寨／打在野武將 → 換到別座我方城池（進出會讓山寨、山洞重新長人） ----
   // 不在原地繞：20 秒內沒走開 6 格、也沒得到經驗，就放棄目前的目標；在同一城連續卡住 3 次就換城
   function watch(L, me, h, dt) {
@@ -65,7 +65,7 @@
     return best;
   }
   function farmCity(cq, from) {                         // 下一座要去的我方城池（直接傳送）：還沒開完地圖的優先，其次最久沒去的
-    var C = S.Conq, order = Object.keys(cq.own).filter(function (k) { return cq.own[k] === cq.fac && k !== from; });
+    var C = S.Conq, rg = G.hero && G.hero.ranger, order = Object.keys(cq.own).filter(function (k) { return (rg || cq.own[k] === cq.fac) && k !== from; });   // 遊俠：天下每座城都去
     if (!order.length) return null;
     var fd = cq.fogDone || {}, vis = cq.farmVisit || {};
     order.sort(function (a, b) { return ((fd[a] ? 1 : 0) - (fd[b] ? 1 : 0)) || ((vis[a] || 0) - (vis[b] || 0)); });
@@ -89,7 +89,7 @@
     if (nx && (leave || !far)) {
       A.state = '換城練功：傳送到' + S.Conq.cityName(nx); A.farmT = null; A.floorT = 0; A.wd = null; A.postFog = 0; A.ft = null;
       G.msg('自動練功：' + S.Conq.cityName(L.city) + ' 練得差不多了，傳送到 ' + S.Conq.cityName(nx), '#c8e0a0');
-      S.Conq.go(nx);
+      if (S.Ranger && G.hero.ranger) S.Ranger.go(nx); else S.Conq.go(nx);
       return true;
     }
     return false;                                        // 只有一座城：照舊在附近找怪、巡邏

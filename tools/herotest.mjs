@@ -18,7 +18,7 @@ await page.goto('http://local.test/index.html'); await wait(1000);
 await ev(() => { localStorage.clear(); }); await page.goto('http://local.test/index.html'); await wait(1000);
 await ev(() => document.querySelector('[data-new="3"]').click()); await wait(400);
 const u1 = await ev(() => ({ name: document.getElementById('hero-name').value, facs: document.querySelectorAll('#hero-fac option').length, caps: document.querySelectorAll('#hero-cap option').length, famous: [...document.querySelectorAll('.cls b')].map(b => b.textContent).filter(t => t.includes('・')).length }));
-ok(u1.name.length >= 2 && u1.facs === 13 && u1.caps >= 5 && u1.famous === 0, 'picker: random custom name, 12 factions + independent, no famous generals on class cards ' + JSON.stringify(u1));
+ok(u1.name.length >= 2 && u1.facs === 14 && u1.caps >= 5 && u1.famous === 0, 'picker: random custom name, 12 factions + independent + ranger, no famous generals on class cards ' + JSON.stringify(u1));
 await shot('h-picker');
 // 投靠劉備、職業狂戰士
 await ev(() => { document.getElementById('hero-name').value = '韓子昭'; document.getElementById('hero-fac').value = 'jianxian'; document.getElementById('hero-fac').onchange(); document.querySelector('.cls[data-cls="berserker"]').click(); }); await wait(1500);

@@ -1,0 +1,57 @@
+// 山寨與山洞：隨機據點、高等級菁英、寶箱要剿平才打得開、洞口進出、剿平賞賜、城門的路沒被擋住。node tools/lairtest.mjs [截圖資料夾]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+await page.goto('http://local.test/index.html'); await wait(800);
+// 上古秘境
+await ev(() => { const S = Sango; const h = S.newHero('guardian', '曹安'); h.lvl = 40; S.startGame(11, h); S.G.onHeroDeath = () => {}; S.G.me.maxHp = S.G.me.hp = 1e12; });
+await wait(1500);
+const a1 = await ev(() => { const S = Sango, A = S.Ancient, C = S.Conq; const m = A.assign(), ids = Object.keys(m); const who = ids.map(k => m[k]);
+  const r1 = A.ref(1), r6 = A.ref(6); return { n: ids.length, total: Object.keys(C.CITIES).length, uniq: new Set(who).size === who.length, tiers: [...new Set(who.map(i => A.LIST[i][3]))].sort(), dpsX: Math.round(r6.dps / r1.dps), lifeX: Math.round(r6.life / r1.life) }; });
+ok(a1.n >= 8 && a1.uniq && a1.dpsX > 20, 'ancient lairs assigned to ~40% of cities, each unique, tiers scale hugely ' + JSON.stringify(a1));
+const a2 = await ev(async () => { const S = Sango, G = S.G, A = S.Ancient, C = S.Conq, m = A.assign(); const k = Object.keys(m).sort((a, b) => A.LIST[m[b]][3] - A.LIST[m[a]][3])[0];
+  C.go(k, C.ADJ[k][0], true); await new Promise(r => setTimeout(r, 1500)); const L = G.L; const cave = (L.lairs || []).find(a => a.ancient != null); const e = L.ents.find(e => e.ancient && !e.dead);
+  await new Promise(r => setTimeout(r, 800));
+  return { city: k, cave: cave && cave.name, boss: e && e.name, tier: e && e.ancient, fixed: e ? Math.abs(e.maxHp - e.fix.hp) < 1 && e.dmg === e.fix.dmg : false, hp: e && Math.round(e.maxHp), scale: e && +e.scale.toFixed(1) }; });
+ok(a2.cave && a2.boss && /★/.test(a2.boss) && a2.fixed && a2.scale > 1.5, 'city with an ancient lair has a cave and a giant fixed-strength boss ' + JSON.stringify(a2));
+// 最強的要巔峰 200＋頂級傳奇裝：一般 99 級黃裝打不動、頂配大約 45 秒
+const a3 = await ev(() => { const S = Sango, A = S.Ancient; const h = S.G.hero; const T6 = A.ref(6), T4 = A.ref(4); const bossHp = T6.dps * A.TTK;
+  return { ttkTop: Math.round(bossHp / T6.dps), ttkRare99: Math.round(bossHp / T4.dps), hitsTop: +(1 / A.HIT).toFixed(1), hitsRare99: +(T4.life / (T6.life * A.HIT)).toFixed(1) }; });
+ok(a3.ttkTop === 45 && a3.ttkRare99 > 120 && a3.hitsRare99 < 4.5, 'the strongest needs paragon 200 + top legendary gear ' + JSON.stringify(a3));
+const a4 = await ev(async () => { const S = Sango, G = S.G, L = G.L, q = S.Conq.ensure(G.hero); const e = L.ents.find(e => e.ancient && !e.dead); const g0 = G.hero.gold, i0 = L.items.length; e.hp = 0; e.dead = true; e.deathT = 0.01;
+  await new Promise(r => setTimeout(r, 600)); return { drops: L.items.length - i0, gold: G.hero.gold - g0, kills: q.ancient.kills[e.ancientName] }; });
+ok(a4.drops >= 4 && a4.gold > 0 && a4.kills === 1, 'beating an ancient drops lots of loot and first-kill gold ' + JSON.stringify(a4));
+await shot('ancient');
+// 遊俠模式
+await ev(() => { const S = Sango; const h = S.newHero('ranger', '俠客'); h.lvl = 40; h.fac = 'indep'; h.ranger = 1; h.indepCap = S.Conq.freeCities()[0]; S.startGame(12, h); S.G.onHeroDeath = () => {}; S.G.me.maxHp = S.G.me.hp = 1e12; });
+await wait(1500);
+const r1 = await ev(async () => { const S = Sango, G = S.G, C = S.Conq, R = S.Ranger, q = C.ensure(G.hero); const base = C.FACTIONS[q.fac].cap;
+  const far = Object.keys(C.CITIES).filter(k => q.own[k] !== q.fac && q.own[k] !== 'neutral' && !C.ADJ[base].includes(k))[0];
+  const can = C.canEnter(G.hero, far); R.go(far); await new Promise(r => setTimeout(r, 1200)); const L = G.L, me = G.me;
+  return { base, mine: C.mine(G.hero).length, far, can, at: L.city, notCenter: Math.hypot(me.x - L.center.x, me.y - L.center.y) > 8, hud: document.getElementById('conqhud').textContent }; });
+ok(r1.can && r1.at === r1.far && r1.notCenter && r1.mine === 1 && /遊俠/.test(r1.hud), 'ranger can go to any city (enters by a gate), has only a hideout ' + JSON.stringify(r1));
+const r2 = await ev(async () => { const S = Sango, G = S.G, C = S.Conq, R = S.Ranger, q = C.ensure(G.hero), id = G.L.city, prev = q.own[id];
+  C.capture(id); await new Promise(r => setTimeout(r, 200)); const btns = [...document.querySelectorAll('#rgchoose [data-give]')].map(b => b.dataset.give);
+  const pick = btns.find(f => f !== 'neutral') || 'neutral'; document.querySelector('#rgchoose [data-give="' + pick + '"]').click(); await new Promise(r => setTimeout(r, 200));
+  const msgs = []; const m0 = G.msg; G.msg = t => { msgs.push(t); return m0(t); }; const s0 = q.stun[prev]; C.aiTurn(G.hero); C.aiTurn(G.hero); G.msg = m0;
+  return { prev, btns, pick, owner: q.own[id], mine: C.mine(G.hero).length, stun0: s0, stun: q.stun[prev], prevAtk: msgs.filter(t => t.startsWith(C.facName(prev) + ' 攻下') || t.startsWith(C.facName(prev) + ' 進攻')).length, restLeft: Object.keys(q.own).filter(k => /^_rest_/.test(q.own[k])).length }; });
+ok(r2.btns.length >= 1 && r2.owner === r2.pick && r2.mine === 1, 'beating a lord lets the ranger decide who gets the city ' + JSON.stringify(r2));
+ok(r2.stun0 === 1 && r2.stun === 0 && r2.prevAtk === 0 && r2.restLeft === 0, 'the beaten faction cannot attack for two turns ' + JSON.stringify(r2));
+const r3 = await ev(async () => { const S = Sango, C = S.Conq; C.toggleMap(); await new Promise(r => setTimeout(r, 200)); const q = C.ensure(S.G.hero); const k = Object.keys(q.own).find(k => q.own[k] !== q.fac && k !== S.G.L.city);
+  document.querySelector('#conqmap [data-city="' + k + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise(r => setTimeout(r, 200));
+  const b = document.querySelector('#citypanel [data-rgo]'); if (b) b.click(); await new Promise(r => setTimeout(r, 1200)); return { btn: !!b, k, at: S.G.L.city }; });
+ok(r3.btn && r3.at === r3.k, 'map panel teleports the ranger to any city ' + JSON.stringify(r3));
+ok(!errs.length, 'no page errors ' + errs.slice(0, 4).join(' | '));
+await b.close();

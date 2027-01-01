@@ -576,3 +576,8 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 .otools input { width: 180px; }
 .otools button { background: #3a3026; border: 1px solid #7a6a4a; color: #e8dcc0; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
 .otools button[disabled] { opacity: .4; cursor: default; }
+#rgchoose { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+#rgchoose .rgbox { background: rgba(30,26,21,.98); border: 1px solid #a08a5a; border-radius: 8px; padding: 14px 18px; color: #e0d4b8; max-width: 520px; display: flex; flex-direction: column; gap: 6px; }
+#rgchoose h3 { margin: 0; color: #f0d890; }
+#rgchoose button { background: #3a3026; border: 1px solid #7a6a4a; color: #e8dcc0; border-radius: 4px; padding: 6px 10px; cursor: pointer; text-align: left; }
+#rgchoose button small { margin-left: 8px; color: #b8ac90; } #rgchoose button:hover { border-color: #e0c070; }

@@ -163,7 +163,7 @@
       var fo = Object.keys(CQ.FACTIONS).filter(function (f) { return !CQ.FACTIONS[f].indep; }).map(function (f) { var F = CQ.FACTIONS[f]; return '<option value="' + f + '">投靠 ' + F.lord + '（' + CQ.cityName(F.cap) + '起家）</option>'; }).join('');
       var co = CQ.freeCities().map(function (k) { return '<option value="' + k + '">' + CQ.cityName(k) + '</option>'; }).join('');
       h += '<h2>建立主角</h2><div class="mkhero"><label>名字 <input id="hero-name" maxlength="10" value="' + esc(CQ.randomName()) + '"></label><button type="button" class="small" id="hero-rnd">隨機</button>' +
-        '<label>勢力 <select id="hero-fac"><option value="indep">自立門戶（獨立勢力，自己當主公）</option>' + fo + '</select></label>' +
+        '<label>勢力 <select id="hero-fac"><option value="indep">自立門戶（獨立勢力，自己當主公）</option><option value="ranger">遊俠模式（不屬任何勢力，到處行俠，決定各方強弱）</option>' + fo + '</select></label>' +
         '<label id="hero-capw">起家之城 <select id="hero-cap">' + co + '</select></label></div>' +
         '<p class="hint">主角是你自己的人物，不是史上名將。投靠一位諸侯就從他的地盤出發，帶著他麾下的兩名開局武將；自立門戶則從一座群雄的城起家，只有兩位在野名士相助，要自己招兵買馬。</p>';
     }
@@ -175,7 +175,7 @@
     });
     h += '</div>' + (CQ ? '' : '<label>名字 <input id="hero-name" maxlength="10" placeholder="（可留空）"></label>');
     var p = $('picker'); p.hidden = false; p.innerHTML = h; p.dataset.slot = slot;
-    var fs = $('hero-fac'); if (fs) { var sync = function () { $('hero-capw').style.display = fs.value === 'indep' ? '' : 'none'; }; fs.onchange = sync; sync(); }
+    var fs = $('hero-fac'); if (fs) { var sync = function () { $('hero-capw').style.display = fs.value === 'indep' || fs.value === 'ranger' ? '' : 'none'; }; fs.onchange = sync; sync(); }
     var rb = $('hero-rnd'); if (rb) rb.onclick = function () { $('hero-name').value = S.Conq.randomName(); };
     p.scrollIntoView({ behavior: 'smooth' });
   }
@@ -195,7 +195,7 @@
     else if (b.dataset.cls) {
       var slot = +$('picker').dataset.slot, name = ($('hero-name').value || '').trim();
       var hero = S.newHero(b.dataset.cls, name || (S.Conq ? S.Conq.randomName() : S.CLASSES[b.dataset.cls].name));
-      if ($('hero-fac')) { hero.fac = $('hero-fac').value; if (hero.fac === 'indep') hero.indepCap = $('hero-cap').value; }
+      if ($('hero-fac')) { hero.fac = $('hero-fac').value; if (hero.fac === 'ranger') { hero.fac = 'indep'; hero.ranger = 1; } if (hero.fac === 'indep') hero.indepCap = $('hero-cap').value; }
       startGame(slot, hero);
     }
   });
@@ -1110,6 +1110,8 @@
     '<p><b>天下地圖</b>：點城池可以看守將、兵力與等級；點我軍的城可以直接前往。打天下只靠主角帶隊攻城：從相鄰的我軍城門走出去就能攻打敵城。</p>' +
     '<p><b>武將的職業、等級、裝備、技能</b>：每位武將都有一個隨機職業（狂戰士、鐵衛、遊俠、方士……十二職業之一），決定外觀、攻擊方式（近戰、弓弩遠射或法術）與生命、攻擊、防禦的傾向。武將有自己的等級：上場或擔任軍師時跟著主角一起成長（最多比主角高 3 級）。在武將面板（F）按武將旁的「詳細」：可以看他的十個裝備部位，點部位就能從背包換裝或卸下；也能看他職業的 20 棵技能樹，每升一級 2 點技能點，自己點（要達到等級、先學前一招）或按「自動配點」，也可以重置。被動技能照技能數值換算，主動技能每點攻擊 +0.8%，輔助類每點生命與防禦 +0.6%。預設升級時自動配點。敵方武將也一樣有職業、等級、裝備與技能。</p>' +
     '<p><b>【成長】武將</b>：敵方的名將（武力或統率 85 以上）和各城太守會跟著你成長。他們的生命與攻擊，是拿「跟你同等級、同樣配點、全身穿白色普通裝備的你」當基準算的：太守要打 30 秒、名將 18 秒左右。所以光靠升級、配點甩不開他們，要靠比白裝更好的裝備（攻擊、生命、防禦、抗性、格擋）才會越打越輕鬆。15 級開始慢慢套用，35 級完全套用。名字前面有【成長】的就是。</p>' +
+    '<p><b>遊俠模式</b>：建立角色時在「勢力」選「遊俠模式」。你不屬於任何勢力，只有一座隱居處（不會被攻打），天下任一座城都能在天下地圖（G）直接傳送過去（從城門進去）。看誰不順眼就打誰：打倒一座城的太守，由你決定這座城交給誰——相鄰的哪個勢力，或交給義軍（中立）；10 秒沒選就交給義軍。被你打敗的勢力元氣大傷，接下來兩次諸侯攻伐無法出兵。自動練功的「在我方城池練功」在遊俠模式會輪流去天下每一座城。</p>' +
+    '<p><b>上古秘境</b>：天下約四成的城外有一座上古秘境山洞，洞底住著一隻巨大的上古神獸（饕餮、窮奇、混沌、應龍……）或一位上古武將（蚩尤、刑天、項羽、白起……），每座城是誰跟著地圖固定。他們的強度固定、不看你的等級，分六階：★1 約 30 級白裝、★2 約 50 級藍裝、★3 約 70 級黃裝、★4 99 級黃裝＋巔峰 50、★5 99 級傳奇裝＋巔峰 100、★6 要 99 級頂級傳奇裝（物品等級 110）＋巔峰 200 才打得贏。打倒會掉一大堆寶物（階越高越多、越好），第一次打倒另有大筆賞金；秘境每次進出都會重置，可以重複挑戰。自動練功不會主動去惹還沒被驚動的上古之主。</p>' +
     '<p><b>山寨與在野武將</b>：每張城池地圖最多有三座山寨（位置跟著地圖固定）。山寨約 3 分鐘整批重生一次：有人倒下後開始計時，時間到而你不在附近時，倒下的士兵、寨主、頭目一起回來，坐鎮的在野武將換一批新的；中間不會零星冒出一兩個。重生後可以再剿一次，再拿一次賞金與寶物。山寨裡有成群的在野武將坐鎮（小寨 1～2 名、中寨 1～4 名、大寨 2～6 名）。城外也會有在野武將出沒，常常 1～6 名結伴而行，其中一名被驚動，整群都會出手；場上少於 2 名時，每 2 分半會再來一群。在野武將從全部武將裡隨機挑，等級也是隨機：大多跟你差不多，12% 是「強者」（高 10～30 級），3% 是「絕世」（高 30～50 級）。越強掉的寶物越好。打倒在野武將有 1/100 的機會收服，他會帶著自己的等級加入。</p>' +
     '<p><b>地圖都走得到</b>：被峭壁或水圍住的平地，會自動開一條山路（遇水搭橋）接回去；接不回去的小塊會長成樹林。只有山和水是走不到的。在天下地圖（G）點任一座我軍城池，按「傳送到此城」就能直接過去。</p>' +
     '<p><b>忠誠與羈絆</b>：武將有忠誠度（武將面板 F）：上場、駐守、守城有功會上升，閒置在名冊會下降，太低會被其他諸侯挖角。可以賞賜（價錢跟著你的等級漲：10 級 250 金、30 級 1450 金、60 級 5500 金、90 級 12250 金），名冊上方有「全體賞賜」，錢不夠時從忠誠最低的開始賞。名冊可以搜尋（名字、職業、駐守的城名）和排序（等級、武、統、智、忠誠、職業、上場／軍師／駐守）。特定的武將一起上場（含主角與軍師）會觸發羈絆，例如桃園結義、五虎上將、五子良將、江東虎臣，傷害與防禦提升，全員到齊生命再加 10%。</p>' +

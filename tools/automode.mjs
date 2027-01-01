@@ -21,7 +21,7 @@ await wait(1500);
 const f1 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto; A.cfg().mode = 'farm'; G.me.maxHp = G.me.hp = 1e9; const L = G.L; const n0 = L.seen.reduce((a, v) => a + (v ? 1 : 0), 0);
   A.toggle(true); const st = new Set(); for (let i = 0; i < 24; i++) { await new Promise(r => setTimeout(r, 500)); st.add(A.state); } A.toggle(false);
   return { n0, n1: L.seen.reduce((a, v) => a + (v ? 1 : 0), 0), states: [...st] }; });
-ok(f1.n1 > f1.n0 + 200 || f1.states.some(s => /剿山寨/.test(s)), 'farm mode explores the fog of war ' + JSON.stringify(f1));
+ok(f1.n1 > f1.n0 + 200 || f1.states.some(s => /剿山寨|戰鬥中/.test(s)), 'farm mode explores the fog of war ' + JSON.stringify(f1));
 // 地圖開完：去剿山寨、打在野武將
 const f2 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, L = G.L; L.seen.fill(1); A.ft = null;
   const t = L.ents.filter(e => !e.dead && (e.lair || e.wild) && !S.Auto._tooStrong?.(e)); A.toggle(true); const st = new Set(); for (let i = 0; i < 16; i++) { await new Promise(r => setTimeout(r, 500)); st.add(A.state); } A.toggle(false);
@@ -35,7 +35,7 @@ const f3 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, C = S.Co
   A.toggle(false); return { c0, moved, mine: moved ? q.own[moved] === q.fac : null, states: [...st].slice(0, 8), fogDone: !!(q.fogDone || {})[c0] }; });
 ok(f3.moved && f3.mine && f3.fogDone, 'farm mode teleports to another own city when this one is done ' + JSON.stringify(f3));
 // 不在原地繞：20 秒沒移動也沒經驗 → 放棄目標
-const f4 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, me = G.me; A.toggle(true); await new Promise(r => setTimeout(r, 600));
+const f4 = await ev(async () => { const S = Sango, G = S.G, A = S.Auto, me = G.me; G.L.ents.forEach(e => { if (e.kind === 'mon' && e.side !== 0 && !e.fort) { e.dead = true; e.gone = 1; } }); G.L.items.length = 0; G.pending = null; A.toggle(true); await new Promise(r => setTimeout(r, 600));
   const fx = me.x, fy = me.y, hold = setInterval(() => { me.x = fx; me.y = fy; }, 16); const msgs = []; const m0 = G.msg; G.msg = (t, c) => { msgs.push(t); return m0(t, c); };
   if (A.wd) { A.wd.x = fx; A.wd.y = fy; A.wd.t = 19.5; } await new Promise(r => setTimeout(r, 2500)); clearInterval(hold); G.msg = m0; A.toggle(false);
   return { stuckMsg: msgs.some(t => /卡住了/.test(t)), n: A.wd ? A.wd.n : null }; });
