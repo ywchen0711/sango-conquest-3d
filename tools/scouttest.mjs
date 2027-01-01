@@ -52,5 +52,13 @@ const m = await ev(async () => { const S = Sango, G = S.G, me = G.me, foe = G.L.
   const hp0 = me.hp; for (let i = 0; i < 6; i++) { S.hit(foe, me, { phys: 30 }, { melee: 1 }); me.hp = me.maxHp; }
   return { dps: S.Scout.heroDps(), taken: S.Scout.taken('phys', foe.lvl) }; });
 ok(m.dps.real >= 3 && m.taken.real >= 5, 'scout uses measured combat numbers ' + JSON.stringify(m));
+// 藥水算進去；敵將有機會拿到好武器、全身好裝
+const pg = await ev(() => { const S = Sango, me = S.G.me, h = S.G.hero; const keep = h.pots.hp; h.pots.hp = 0; const a = S.Scout.surviveT(me.maxHp * 0.2, 1.2); h.pots.hp = 10; const b = S.Scout.surviveT(me.maxHp * 0.2, 1.2); h.pots.hp = keep;
+  const tags = {}; S.Roster.all.slice(0, 400).forEach(n => { if (S.Off.has(n)) return; const t = S.Off.profile(n).gearTag || 'none'; tags[t] = (tags[t] || 0) + 1; });
+  const full = S.Roster.all.find(n => !S.Off.has(n) && S.Off.profile(n).gearTag === 'unique'); const x = full && S.GenStat.explain(full, 60);
+  return { a: +a.toFixed(1), b: +b.toFixed(1), tags, full, fullGear: x && +x.gear.d.toFixed(2) }; });
+ok(pg.b > pg.a * 3, 'potions extend survival time ' + JSON.stringify(pg));
+ok(pg.tags.weapon > 40 && pg.tags.full > 5 && pg.tags.unique >= 1, 'some enemy generals carry good weapons or full good sets');
+ok(!pg.full || pg.fullGear > 1.5, 'a full-unique general really hits harder through gear');
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 await b.close();

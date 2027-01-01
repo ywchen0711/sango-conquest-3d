@@ -621,3 +621,6 @@ img.b3, .dollpic, .dcard img, .drow img, .dteams img, .sinfo img, #slg-talk img,
 #scinsp .sctree > b { display: block; color: #e0d0a0; } #scinsp .sctree > b small { color: #a89c80; font-weight: normal; }
 #scinsp .sctbar { height: 4px; background: rgba(255,255,255,.08); margin: 3px 0 4px; } #scinsp .sctbar i { display: block; height: 100%; background: #b0904e; }
 #scinsp .scsk { display: inline-block; margin: 1px 6px 1px 0; color: #d8ccb0; } #scinsp .scsk small { color: #e0b860; }
+
+#scout .sc-gu, #scout .sc-gf, #scout .sc-gw { font-size: 11px; padding: 0 4px; border-radius: 3px; margin-left: 3px; font-weight: normal; }
+#scout .sc-gu { background: #6a4a20; color: #f0d090; } #scout .sc-gf { background: #5a5020; color: #e8e0a0; } #scout .sc-gw { background: #3e3a2a; color: #d8c890; }

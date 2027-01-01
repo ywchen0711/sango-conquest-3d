@@ -131,6 +131,7 @@
              hpMul: K.hp * (1 + add.hp) * (1 + ks.hp), dmgMul: K.dmg * (1 + add.dmg) * (1 + ks.dmg), defMul: K.def * (1 + add.def) * (1 + ks.def) };
   }
   var foeCache = {};
+  O.FOE_SLOTS = ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'belt', 'boots', 'amulet', 'ring1', 'ring2'];
   O.profile = function (name) {
     if (!G.hero || !name) return null;
     if (O.has(name)) { var p = O.profRec(name); return calc(p.cls, p.lv, p.eq, p.sk); }
@@ -139,8 +140,13 @@
     if (!c) {
       var hs = hash(name + '|' + q.pseed), cls = pickCls(name, hs), eq = {};
       ['weapon', 'armor', 'amulet', 'helm', 'gloves'].forEach(function (s, i) { var r = ((hs >>> (i * 5)) % 100) / 100; eq[s] = { q: r < 0.4 ? 'normal' : r < 0.8 ? 'magic' : r < 0.97 ? 'rare' : 'unique', ilvl: lv, slot: s }; });
+      // 好裝備：隨機的好武器（黃裝 18%、暗金 7%）；少數人全身好裝（6% 全身黃裝以上、2% 全身暗金）
+      var g = hash('gear:' + name + '|' + q.pseed), r1 = (g % 1000) / 1000, r2 = ((g >>> 10) % 1000) / 1000, tagG = null;
+      if (r1 < 0.02) { tagG = 'unique'; O.FOE_SLOTS.forEach(function (s) { eq[s] = { q: 'unique', ilvl: lv, slot: s }; }); }
+      else if (r1 < 0.08) { tagG = 'full'; O.FOE_SLOTS.forEach(function (s, i) { eq[s] = { q: ((g >>> (i + 3)) % 10) < 3 ? 'unique' : 'rare', ilvl: lv, slot: s }; }); }
+      else { eq.weapon = { q: r2 < 0.40 ? 'normal' : r2 < 0.75 ? 'magic' : r2 < 0.93 ? 'rare' : 'unique', ilvl: lv, slot: 'weapon' }; if (eq.weapon.q === 'unique' || eq.weapon.q === 'rare') tagG = 'weapon'; }
       var fp = { cls: cls, lv: lv, sk: {} }; autoAlloc(fp, name);
-      c = foeCache[k] = calc(cls, lv, eq, fp.sk);
+      c = foeCache[k] = calc(cls, lv, eq, fp.sk); c.gearTag = tagG;
     }
     return c;
   };

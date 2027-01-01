@@ -29,16 +29,30 @@
     S.SLOT_KEYS.forEach(function (sl) { var q = qOf(sl), k = cls + ':' + sl + ':' + q + ':' + lv; if (!(k in pieceC)) pieceC[k] = piece(cls, lv, sl, q); if (pieceC[k]) eq[sl] = pieceC[k]; });
     return eq;
   }
-  function piece(cls, lv, sl, q) {
-    var r0 = Math.random, seed = (hash('kit:' + cls + ':' + sl + ':' + q) % 2147483646) + 1, it = null;
+  function piece(cls, lv, sl, q, salt) {
+    var r0 = Math.random, seed = (hash('kit:' + cls + ':' + sl + ':' + q + (salt ? ':' + salt : '')) % 2147483646) + 1, it = null;
     Math.random = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     try { it = S.makeItem(lv, q, { slot: sl, cls: cls }); if (!it || !it.slot) it = null; } catch (e) { it = null; } finally { Math.random = r0; }
     return it;
   }
   GS.kit = kit;
+  // 好裝備：用名字當種子抽 5 件，留最好的（武器看實際輸出、其他看價值）
+  function best(cls, lv, sl, q, name, eq) {
+    var top = null, tv = -1;
+    for (var j = 0; j < 5; j++) {
+      var it = piece(cls, lv, sl, q, name + ':' + j); if (!it) continue;
+      var v;
+      if (sl === 'weapon') { var hh = S.newHero(cls, 'x'); hh.lvl = lv; hh.attr = GS.attrs(lv, S.CLASSES[cls].main === 'dex', 70, 70, 70); hh.equip = Object.assign({}, eq); hh.equip.weapon = it; var st = S.heroStats(hh); v = S.CLASSES[cls] && O.CK && O.CK[cls] && O.CK[cls].ai === 'caster' ? st.ene + st.spellPct + st.dmgPct + (st.wmin + st.wmax) / 20 : (st.wmin + st.wmax) / 2 * st.aps; }
+      else v = S.itemValue ? S.itemValue(it) : j;
+      if (v > tv) { tv = v; top = it; }
+    }
+    return top;
+  }
   function fakeEq(name, cls, lv, P) {
     var k = name + '|' + lv + (GS.whiteFoes ? 'w' : ''); if (foeEq[k]) return foeEq[k];
     var eq = kit(cls, lv, function (sl) { return GS.whiteFoes ? 'normal' : P && P.eq && P.eq[sl] ? P.eq[sl].q : 'normal'; });
+    // 黃裝、暗金每個人不一樣（用名字當種子），白裝、藍裝同職業同一件
+    if (!GS.whiteFoes && P && P.eq) Object.keys(eq).forEach(function (sl) { var q = P.eq[sl] && P.eq[sl].q; if (q === 'rare' || q === 'unique') { var it = best(cls, lv, sl, q, name, eq); if (it) eq[sl] = it; } });
     var ks = Object.keys(foeEq); if (ks.length > 400) delete foeEq[ks[0]];
     return (foeEq[k] = eq);
   }

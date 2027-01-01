@@ -76,11 +76,20 @@
     var f = k === 'phys' ? 1 - Math.min(0.75, (st.def || 0) / ((st.def || 0) + 40 + (lvl || 1) * 12)) : 1 - Math.min(75, st['res' + k[0].toUpperCase() + k.slice(1)] || 0) / 100;
     return { f: f * (1 - Math.min(75, st.dodge || 0) / 100) * (1 - Math.min(75, st.block || 0) / 100), real: 0 };
   };
+  // 你撐多久：生命 + 藥水（每瓶回 40% 生命，最快 1.2 秒喝一瓶，喝完就沒了）；一下就超過你生命上限的攻擊，藥水也救不了
+  SC.POT_CD = 1.2; SC.POT_HEAL = 0.4;
+  SC.surviveT = function (hit, rate) {
+    var me = G.me, hp = me.maxHp || 1, n = (G.hero.pots && G.hero.pots.hp) || 0, dps = Math.max(1e-6, hit / rate);
+    if (hit >= hp) return rate;                             // 一下就倒
+    var T = hp / dps;
+    for (var i = 0; i < 60; i++) { var k = Math.min(n, Math.floor(T / SC.POT_CD) + 1), T2 = hp * (1 + SC.POT_HEAL * k) / dps; if (Math.abs(T2 - T) < 0.01) break; T = T2; }
+    return Math.max(rate, T);
+  };
   // 主角跟他打：他幾秒打倒你 vs 你幾秒打倒他
   function threat(e) {
     var h = G.hero, me = G.me; if (!h || !me) return {};
-    var tk = SC.taken(e.elem, e.lvl || h.lvl), hit = (e.dmg || 1) * tk.f, hits = (me.maxHp || 1) / Math.max(1, hit);
-    var rate = Math.max(0.4, e.atkRate || 1.2), hisT = hits * rate;
+    var tk = SC.taken(e.elem, e.lvl || h.lvl), hit = (e.dmg || 1) * tk.f;
+    var rate = Math.max(0.4, e.atkRate || 1.2), hisT = SC.surviveT(hit, rate), hits = hisT / rate;
     var D = SC.heroDps(), eRed = 1 - Math.min(0.75, (e.def || 0) / ((e.def || 0) + 40 + h.lvl * 12)), avgRed = 0.6;   // 實戰資料已經扣過對手的平均防禦
     var secs = (e.hp || e.maxHp || 1) / Math.max(1, D.dps * (D.real ? eRed / avgRed : eRed));
     return { hits: hits, hisT: hisT, secs: secs, real: D.real, realIn: tk.real };
@@ -111,8 +120,8 @@
     var q = (r.hisT || 0) / Math.max(0.1, r.secs || 1);     // 他打倒你的時間 ÷ 你打倒他的時間
     return q < 0.5 ? '<b class="sc-d3">極危險</b>' : q < 1 ? '<b class="sc-d2">危險</b>' : q < 2.5 ? '<span class="sc-d1">勢均力敵</span>' : '<span class="sc-d0">可以打</span>';
   }
-  function basis() { var D = SC.heroDps(), n = 0; for (var k in MT.n) n += MT.n[k]; return '<small>（你的輸出 ' + fmt(D.dps) + '/秒，' + (D.real ? '依實戰 ' + D.real + ' 秒' : '還沒有實戰資料、用技能估算') + '；挨打資料 ' + Math.round(n) + ' 下）</small>'; }
-  function vsTxt(r) { return '他約 ' + secT(r.hisT) + '（' + (r.hits > 99 ? '99+' : Math.ceil(r.hits)) + ' 下）打倒你、你約 ' + secT(r.secs) + ' 打倒他'; }
+  function basis() { var D = SC.heroDps(), n = 0; for (var k in MT.n) n += MT.n[k]; return '<small>（你的輸出 ' + fmt(D.dps) + '/秒，生命藥水 ' + ((G.hero.pots && G.hero.pots.hp) || 0) + ' 瓶算進去，' + (D.real ? '依實戰 ' + D.real + ' 秒' : '還沒有實戰資料、用技能估算') + '；挨打資料 ' + Math.round(n) + ' 下）</small>'; }
+  function vsTxt(r) { return '他約 ' + secT(r.hisT) + '（' + (r.hits > 99 ? '99+' : Math.ceil(r.hits)) + ' 下，含藥水）打倒你、你約 ' + secT(r.secs) + ' 打倒他'; }
   function secT(x) { return x > 999 ? '999+ 秒' : x >= 10 ? Math.round(x) + ' 秒' : (Math.round(x * 10) / 10) + ' 秒'; }
   SC.html = function () {
     var all = SC.list(), cnt = {}; all.forEach(function (r) { cnt[r.role.k] = (cnt[r.role.k] || 0) + 1; });
@@ -127,7 +136,7 @@
       s += '<table class="sctab"><thead><tr><th>武將</th><th>身分</th><th>職業</th><th>等級</th><th>武</th><th>智</th><th>體</th><th>統</th><th>生命</th><th>傷害</th><th>防禦</th><th>致命／格擋／閃避</th><th>強在哪</th><th>對你</th><th>距離</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         var gap = r.lv - h.lvl, lvc = gap >= 10 ? 'sc-d3' : gap >= 4 ? 'sc-d2' : gap <= -8 ? 'sc-lo' : '';
-        s += '<tr data-scn="' + esc(r.n) + '" title="點一下看裝備、技能樹與強在哪" class="sc-' + r.role.k + (r.awake ? '' : ' sc-sleep') + '"><td><b>' + r.n + '</b></td><td>' + r.role.t + '</td><td>' + r.cls + '</td>' +
+        s += '<tr data-scn="' + esc(r.n) + '" title="點一下看裝備、技能樹與強在哪" class="sc-' + r.role.k + (r.awake ? '' : ' sc-sleep') + '"><td><b>' + r.n + '</b>' + gearBadge(r) + '</td><td>' + r.role.t + '</td><td>' + r.cls + '</td>' +
           '<td class="' + lvc + '">' + r.lv + (gap ? '<small>（' + (gap > 0 ? '+' : '') + gap + '）</small>' : '') + '</td>' +
           ['w', 'z', 'v', 't'].map(function (k) { return '<td class="' + col(r[k]) + '">' + (r[k] == null ? '—' : r[k]) + '</td>'; }).join('') +
           '<td>' + fmt(r.hp) + '/' + fmt(r.maxHp) + '</td><td>' + fmt(r.dmg) + '</td><td>' + fmt(r.def) + '</td>' +
@@ -144,6 +153,11 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var GSX = function (n, lv) { return S.GenStat && S.GenStat.explain && isRosterName(n) ? S.GenStat.explain(n, lv) : null; };
   var PARTS = [['attr', '屬性'], ['tal', '天賦'], ['gear', '裝備'], ['skill', '技能'], ['para', '巔峰']];
+  function gearBadge(r) {
+    if (r.role.k === 'ally' || r.e.ancient || !isRosterName(r.n)) return '';
+    var P = O.profile(r.n), t = P && P.gearTag;
+    return t === 'unique' ? ' <span class="sc-gu" title="全身暗金">全身暗金</span>' : t === 'full' ? ' <span class="sc-gf" title="全身黃裝以上">全身好裝</span>' : t === 'weapon' ? ' <span class="sc-gw" title="' + (P.eq.weapon.q === 'unique' ? '暗金武器' : '黃裝武器') + '">' + (P.eq.weapon.q === 'unique' ? '神兵' : '好武器') + '</span>' : '';
+  }
   function mainCause(r) {
     if (r.e.ancient) return '<small>上古固定強度</small>';
     var x = null; try { x = GSX(r.n, r.lv); } catch (err) { console.error(err); } if (!x) return '';
