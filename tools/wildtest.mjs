@@ -33,9 +33,13 @@ ok(c2.wild >= 1, 'wild generals roam outside on entry ' + JSON.stringify(c2));
 const c3 = await ev(async () => { const S = Sango, G = S.G, L = G.L, W = S.Wilds, me = G.me; const camp = L.lairs.find(a => a.kind === 'camp');
   const mem = camp.ents.filter(e => !e.lairBoss && !e.wild && !e.dead); const k = Math.min(3, mem.length); for (let i = 0; i < k; i++) mem[i].dead = true;
   camp.done = 1; me.x = camp.x + camp.r + 30; me.y = camp.y; if (L.solid(me.x, me.y)) { me.x = L.center.x; me.y = L.center.y; }
-  W.REFILL_T = 0.3; const a0 = camp.ents.filter(e => !e.dead).length; await new Promise(r => setTimeout(r, 2500)); W.REFILL_T = 20;
+  W.RESPAWN_T = 1.5; const a0 = camp.ents.filter(e => !e.dead).length; await new Promise(r => setTimeout(r, 2500)); W.RESPAWN_T = 180;
   return { killed: k, a0, a1: camp.ents.filter(e => !e.dead).length, done: camp.done, far: Math.hypot(me.x - camp.x, me.y - camp.y) }; });
-ok(c3.a1 > c3.a0 && !c3.done, 'camps refill fallen members when the hero is away ' + JSON.stringify(c3));
+ok(c3.a1 === c3.a0 + c3.killed && !c3.done, 'camps respawn all fallen members at once when the hero is away ' + JSON.stringify(c3));
+// 3 分鐘內不會零星補人
+const c3b = await ev(async () => { const S = Sango, G = S.G, L = G.L; const camp = L.lairs.find(a => a.kind === 'camp'); const mem = camp.ents.filter(e => !e.dead && !e.lairBoss && !e.wild).slice(0, 2); mem.forEach(e => e.dead = true);
+  const a0 = camp.ents.filter(e => !e.dead).length; await new Promise(r => setTimeout(r, 3000)); return { a0, a1: camp.ents.filter(e => !e.dead).length, T: S.Wilds.RESPAWN_T }; });
+ok(c3b.a1 === c3b.a0 && c3b.T === 180, 'no trickle respawns between the 3-minute waves ' + JSON.stringify(c3b));
 // 成群：一次 6 名，靠在一起，帶頭的
 const c4 = await ev(() => { const S = Sango, G = S.G, W = S.Wilds, L = G.L; const g0 = W.GROUP.slice(); W.GROUP = [0, 0, 0, 0, 0, 1]; const made = W.spawnWilds(L, 1); W.GROUP = g0;
   const lead = made[0], fol = made.slice(1); return { n: made.length, led: fol.every(e => e.wildLead === lead), near: fol.every(e => Math.hypot(e.x - lead.x, e.y - lead.y) < 6), lv: made.map(e => e.wildLv) }; });

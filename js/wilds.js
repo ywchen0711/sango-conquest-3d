@@ -116,7 +116,6 @@
   };
 
   // ================= 山寨：持續補人 =================
-  W.REFILL_T = 20; W.BOSS_T = 120;
   function cloneFrom(L, d, lair) {
     var p = null;
     for (var t = 0; t < 20; t++) { var x = lair.x + rnd(-lairR(lair) * 0.6, lairR(lair) * 0.6), y = lair.y + rnd(-lairR(lair) * 0.6, lairR(lair) * 0.6); if (!L.solid(x, y)) { p = { x: x, y: y }; break; } }
@@ -127,29 +126,28 @@
     e.hp = e.maxHp; e.lair = lair; e.awake = false; e._hard = 1; e._mir = d._mir;
     return e;
   }
+  // 山寨約 3 分鐘整批重生一次：有人倒下後開始計時，時間到、主角又不在附近時，所有倒下的士兵、寨主、頭目一起回來，
+  // 坐鎮的在野武將換一批新的（也是隨機）。中間不會零星冒出一兩個
+  W.RESPAWN_T = 180;
   function refill(L, dt) {
     var me = G.me; if (!L.lairs || !me) return;
     L.lairs.forEach(function (lair) {
       if (!lair.ents || !lair.ents.length) return;
-      if (lair.n0 == null) lair.n0 = lair.ents.length;
-      var far = Math.hypot(me.x - lair.x, me.y - lair.y) > lairR(lair) + 14;
-      lair.refT = (lair.refT || 0) + dt;
       var dead = lair.ents.filter(function (e) { return e.dead; });
-      if (!dead.length || !far) return;
-      // 寨主、頭目：倒下 2 分鐘後回來
-      dead.forEach(function (d) { if ((d.lairBoss || d.wild) && !d._back) { d._deadT = (d._deadT || 0) + dt; } });
-      var gd = dead.filter(function (d) { return d.wild && !d._back && d._deadT > W.BOSS_T; })[0];
-      if (gd) {                                                     // 坐鎮的在野武將：換一名新的（也是隨機）
-        gd._back = 1; var ng = campGen(L, lair); if (ng) { lair.ents.splice(lair.ents.indexOf(ng), 1); lair.ents[lair.ents.indexOf(gd)] = ng; if (lair.done) { lair.done = 0; lair.refilled = (lair.refilled || 0) + 1; } }
-        return;
-      }
-      var boss = dead.filter(function (d) { return d.lairBoss && !d._back && d._deadT > W.BOSS_T; })[0];
-      var who = boss || (lair.refT >= W.REFILL_T ? dead.filter(function (d) { return !d.lairBoss && !d.wild && !d._back; })[0] : null);
-      if (!who) return;
-      if (!boss) lair.refT = 0;
-      var e = cloneFrom(L, who, lair); if (!e) return;
-      who._back = 1; lair.ents[lair.ents.indexOf(who)] = e;
-      if (lair.done) { lair.done = 0; lair.refilled = (lair.refilled || 0) + 1; }
+      if (!dead.length) { lair.respT = 0; return; }
+      lair.respT = (lair.respT || 0) + dt;
+      if (lair.respT < W.RESPAWN_T) return;
+      if (Math.hypot(me.x - lair.x, me.y - lair.y) <= lairR(lair) + 14) return;   // 主角在附近：等他走開
+      lair.respT = 0;
+      var n = 0;
+      dead.forEach(function (d) {
+        var k = lair.ents.indexOf(d), e;
+        if (d.wild) { e = campGen(L, lair); if (e) lair.ents.splice(lair.ents.indexOf(e), 1); }
+        else e = cloneFrom(L, d, lair);
+        if (e) { d._back = 1; lair.ents[k] = e; n++; }
+      });
+      if (n && lair.done) { lair.done = 0; lair.refilled = (lair.refilled || 0) + 1; }
+      if (n && lair.kind === 'camp') G.msg('斥候回報：山寨「' + lair.name + '」的人馬又聚集起來了（' + n + ' 人）', '#e0b080');
     });
   }
 
